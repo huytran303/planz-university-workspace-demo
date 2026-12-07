@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tệp · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .file-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .file-ext { flex: none; width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--color-box-app); border: 1px solid var(--color-stroke2-app); display: grid; place-items: center; font-size: 10px; font-weight: 600; color: var(--color-icon2-app); }
+    .row-actions { display: flex; gap: 4px; justify-content: flex-end; }
+    .preview-sheet { border: 1px solid var(--color-stroke2-app); border-radius: var(--radius-lg); background: var(--color-box-app); padding: 24px; display: grid; place-items: center; min-height: 320px; }
+    .preview-page { width: 260px; background: #fff; border: 1px solid var(--color-stroke2-app); border-radius: var(--radius-sm); padding: 24px 22px; display: flex; flex-direction: column; gap: 10px; }
+    .preview-line { height: 8px; border-radius: 4px; background: var(--color-box2-app); }
+    .preview-image { width: 100%; max-width: 520px; aspect-ratio: 16 / 10; border-radius: var(--radius-md); background: var(--color-light-blue-app); display: grid; place-items: center; color: var(--color-icon2-app); }
+  </style>
+</head>
+<body data-screen="s15" data-event="ev-01">
+
+  <div class="page" data-state-root data-skeleton="table">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="folder"></span>
+        <div>
+          <h2 class="page-title">Tệp của Event</h2>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+      <div class="page-header__actions">
+        <button type="button" class="btn" id="btn-upload"><span data-icon="upload"></span>Tải lên</button>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack" id="scope">
+      <div id="perm-note"></div>
+      <div class="toolbar">
+        <div class="toolbar__filters" data-filter="scope" role="group" aria-label="Lọc theo phạm vi" id="scope-pills"></div>
+        <label class="search"><span class="sr-only">Tìm tệp</span><span data-icon="search"></span><input type="search" data-search placeholder="Tìm theo tên tệp"></label>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr>
+            <th scope="col" class="col-title">Tên tệp</th>
+            <th scope="col">Dung lượng</th>
+            <th scope="col">Người tải lên</th>
+            <th scope="col">Ngày tải lên</th>
+            <th scope="col">Phạm vi</th>
+            <th scope="col"><span class="sr-only">Thao tác</span></th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="table-foot">
+        <p class="text-xs muted">Xem trước cho PDF và ảnh, giống Planz hiện tại. Loại khác tải xuống để mở. Tệp nội bộ không xuất hiện trong danh sách có thể chia sẻ cho khách.</p>
+        <div data-pagination></div>
+      </div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="folder"></span></div>
+        <p class="state-block__title">Chưa có tệp nào trong Event</p>
+        <p class="state-block__text" id="empty-text"></p>
+        <button type="button" class="btn" id="btn-upload-empty"><span data-icon="upload"></span>Tải lên</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upload -->
+  <div class="overlay" id="m-upload" role="dialog" aria-modal="true" aria-labelledby="m-upload-t" hidden>
+    <div class="modal">
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-upload-t">Tải tệp lên</h2><p class="modal__desc" id="m-upload-d"></p></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <div class="stack">
+        <div id="up-server-error"></div>
+        <div class="field" id="f-up-file">
+          <label class="label" for="up-file">Tệp<span class="req" aria-hidden="true">*</span></label>
+          <input class="input" type="file" id="up-file" aria-describedby="up-file-e">
+          <p class="error-text" id="up-file-e" role="alert" hidden><span data-icon="alert-triangle"></span>Chọn một tệp để tải lên.</p>
+        </div>
+        <div class="field">
+          <label class="choice"><input type="checkbox" id="up-internal" checked aria-describedby="up-internal-h">Nội bộ, không đưa vào danh sách chia sẻ cho khách</label>
+          <p class="hint" id="up-internal-h"></p>
+        </div>
+        <div class="demo-sim">
+          <span class="demo-sim__label"><span data-icon="info" data-icon-class="icon--sm"></span>Mô phỏng</span>
+          <label class="choice"><input type="checkbox" id="sim-error">API trả lỗi khi tải lên</label>
+        </div>
+      </div>
+      <div class="modal__foot">
+        <button type="button" class="btn btn--outline" data-close-modal>Hủy</button>
+        <button type="button" class="btn" id="up-submit"><span data-icon="upload"></span>Tải lên</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Preview -->
+  <div class="overlay" id="m-preview" role="dialog" aria-modal="true" aria-labelledby="m-preview-t" hidden>
+    <div class="modal modal--lg">
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-preview-t"></h2><p class="modal__desc" id="m-preview-d"></p></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <div class="preview-sheet" id="m-preview-body"></div>
+      <div class="modal__foot">
+        <button type="button" class="btn btn--outline" data-close-modal>Đóng</button>
+        <button type="button" class="btn" id="m-preview-dl"><span data-icon="download"></span>Tải xuống</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rename -->
+  <div class="overlay" id="m-rename" role="dialog" aria-modal="true" aria-labelledby="m-rename-t" hidden>
+    <div class="modal">
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-rename-t">Đổi tên tệp</h2></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <div class="field" id="f-rn">
+        <label class="label" for="rn-name">Tên tệp<span class="req" aria-hidden="true">*</span></label>
+        <input class="input" id="rn-name" aria-describedby="rn-e">
+        <p class="error-text" id="rn-e" role="alert" hidden><span data-icon="alert-triangle"></span>Tên tệp không được để trống.</p>
+      </div>
+      <div class="modal__foot">
+        <button type="button" class="btn btn--outline" data-close-modal>Hủy</button>
+        <button type="button" class="btn" id="rn-submit">Lưu</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+      var PREVIEWABLE = ['pdf', 'png', 'jpg', 'jpeg'];
+      var PILLS = [['Tất cả', '', true], ['Nội bộ', 'internal'], ['Có thể chia sẻ', 'shareable']];
+      D.status.fileScope = D.status.fileScope || {
+        internal: { label: 'Nội bộ', tone: 'neutral' },
+        shareable: { label: 'Có thể chia sẻ', tone: 'info' }
+      };
+      var table = null, autoEmpty = false, acc = null, ev = null, editing = null, previewing = null;
+
+      function nowIso() { var d = new Date(); return D.TODAY + 'T' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+      function ext(name) { var m = /\.([a-z0-9]+)$/i.exec(name); return m ? m[1].toLowerCase() : ''; }
+      function fmtSize(bytes) {
+        if (bytes >= 1048576) return (bytes / 1048576).toFixed(1).replace('.', ',') + ' MB';
+        return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+      }
+      // Files permission decides edit and delete (S15). Workspace roles who are not members only view and download.
+      function access(ctx) {
+        var m = D.eventMember(ev.id, ctx.user.id);
+        var owner = !!m && m.role === 'owner';
+        return { m: m, owner: owner, view: !m || owner || m.perms.files, edit: !!m && (owner || m.perms.files) };
+      }
+      function evFiles() { return D.files.filter(function (f) { return f.eventId === ev.id; }); }
+      function setHint(btn, reason) { UI.setDisabled(btn, reason); }
+
+      function rowHtml(f) {
+        var e = ext(f.name), canPrev = PREVIEWABLE.indexOf(e) !== -1;
+        var scope = f.internal ? 'internal' : 'shareable';
+        var scopeCell = acc.owner
+          ? '<label class="switch"><input type="checkbox" data-internal="' + f.id + '"' + (f.internal ? ' checked' : '') + ' aria-label="Nội bộ: ' + esc(f.name) + '"><span class="switch__track"></span>' + (f.internal ? 'Nội bộ' : 'Có thể chia sẻ') + '</label>'
+          : D.badge('fileScope', scope);
+        var actions = '<button type="button" class="btn btn--ghost btn--icon btn--sm" data-preview="' + f.id + '" aria-label="Xem trước ' + esc(f.name) + '"' + (canPrev ? ' data-tooltip="Xem trước"' : '') + '><span data-icon="eye"></span></button>' +
+          '<button type="button" class="btn btn--ghost btn--icon btn--sm" data-download="' + f.id + '" aria-label="Tải xuống ' + esc(f.name) + '" data-tooltip="Tải xuống"><span data-icon="download"></span></button>';
+        if (acc.edit) {
+          actions += '<button type="button" class="btn btn--ghost btn--icon btn--sm" data-rename="' + f.id + '" aria-label="Đổi tên ' + esc(f.name) + '" data-tooltip="Đổi tên"><span data-icon="pencil"></span></button>' +
+            '<button type="button" class="btn btn--ghost btn--icon btn--sm" data-delete="' + f.id + '" aria-label="Xóa ' + esc(f.name) + '" data-tooltip="Xóa"><span data-icon="trash"></span></button>';
+        }
+        return '<tr data-row data-f-scope="' + scope + '" data-search="' + esc(f.name) + '">' +
+          '<td><div class="file-name"><span class="file-ext" aria-hidden="true">' + esc(e.toUpperCase() || 'TỆP') + '</span><div style="min-width:0"><div class="cell-title">' + esc(f.name) + '</div>' + (canPrev ? '' : '<div class="cell-sub">Tải xuống để mở</div>') + '</div></div></td>' +
+          '<td class="nowrap">' + esc(f.size) + '</td>' +
+          '<td>' + D.personChip(f.by) + '</td>' +
+          '<td class="nowrap">' + D.fmtDateTime(f.at) + '</td>' +
+          '<td>' + scopeCell + '</td>' +
+          '<td><div class="row-actions">' + actions + '</div></td></tr>';
+      }
+
+      function renderRows() {
+        var list = evFiles().slice().sort(function (a, b) { return b.at > a.at ? 1 : -1; });
+        $('#rows').innerHTML = list.map(rowHtml).join('');
+        // Non-previewable types: preview stays visible but disabled with the reason.
+        UI.$$('[data-preview]').forEach(function (b) {
+          var f = D.byId(D.files, b.dataset.preview);
+          if (PREVIEWABLE.indexOf(ext(f.name)) === -1) setHint(b, 'Loại tệp .' + ext(f.name) + ' chưa xem trước được. Tải xuống để mở.');
+        });
+        var internal = list.filter(function (f) { return f.internal; }).length;
+        $('#subtitle').textContent = list.length + ' tệp · ' + internal + ' nội bộ, ' + (list.length - internal) + ' có thể chia sẻ';
+        $('#scope-pills').innerHTML = PILLS.map(function (p) {
+          var n = list.filter(function (f) { return !p[1] || (p[1] === 'internal') === f.internal; }).length;
+          return '<button type="button" class="pill' + (p[2] ? ' is-active' : '') + '" data-value="' + p[1] + '"' + (p[2] ? ' data-default' : '') + ' aria-pressed="' + !!p[2] + '">' + p[0] + '<span class="pill__count">' + n + '</span></button>';
+        }).join('');
+        if (!table) table = UI.bindTable('#scope', { pageSize: 8, emptyText: 'Không có tệp khớp bộ lọc.' });
+        else table.reset();
+        if (!list.length && UI.getState() === 'data') { autoEmpty = true; UI.setState('empty'); }
+        else if (list.length && autoEmpty && UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+        UI.refresh();
+      }
+
+      UI.render(function (ctx) {
+        ev = ctx.event;
+        if (D.visibleEvents().indexOf(ev) === -1) return;   // shell shows forbidden
+        acc = access(ctx);
+        if (!acc.view) { UI.setState('forbidden'); return; }
+        if (UI.getState() === 'forbidden') UI.setState('data');
+        $('#btn-upload').hidden = !acc.edit;
+        $('#btn-upload-empty').hidden = !acc.edit;
+        $('#empty-text').textContent = acc.edit
+          ? 'Tải lên kế hoạch, hợp đồng, ảnh để cả ban tổ chức dùng chung. Tệp mới mặc định là nội bộ.'
+          : 'Ban tổ chức chưa tải tệp nào lên Event này.';
+        var note = '';
+        if (!acc.m) note = '<div class="alert alert--info"><span data-icon="info"></span><span>Bạn xem và tải được tệp của Event này. Tải lên, đổi tên, xóa cần quyền Files trong Event.</span></div>';
+        else if (acc.owner) note = '<div class="alert alert--info"><span data-icon="info"></span><span>Tệp mới luôn là nội bộ. Bạn là Event Owner nên có thể tắt cờ nội bộ để tệp được chia sẻ ở <a class="link" href="' + UI.eventHref('s35-guest-share.html') + '">Chia sẻ cho khách</a>. Tắt cờ chưa chia sẻ tệp cho ai.</span></div>';
+        $('#perm-note').innerHTML = note;
+        renderRows();
+      });
+
+      // ---------------- Upload ----------------
+      function openUpload() {
+        $('#up-file').value = '';
+        $('#f-up-file').classList.remove('has-error'); $('#up-file').setAttribute('aria-invalid', 'false'); $('#up-file-e').hidden = true;
+        $('#up-server-error').innerHTML = '';
+        var box = $('#up-internal'); box.checked = true; box.disabled = !acc.owner;
+        $('#up-internal-h').textContent = acc.owner
+          ? 'Mặc định bật. Tắt nếu muốn tệp được chia sẻ cho khách sau này.'
+          : 'Mặc định bật. Chỉ Event Owner bỏ cờ nội bộ.';
+        $('#m-upload-d').textContent = ev.name;
+        UI.openModal('m-upload');
+      }
+      function submitUpload(btn) {
+        var input = $('#up-file'), file = input.files && input.files[0];
+        $('#up-server-error').innerHTML = '';
+        if (!file) {
+          $('#f-up-file').classList.add('has-error'); input.setAttribute('aria-invalid', 'true'); $('#up-file-e').hidden = false; input.focus();
+          return;
+        }
+        $('#f-up-file').classList.remove('has-error'); input.setAttribute('aria-invalid', 'false'); $('#up-file-e').hidden = true;
+        UI.setLoading(btn, true);
+        setTimeout(function () {
+          UI.setLoading(btn, false);
+          if ($('#sim-error').checked) {
+            // Show the API message as returned; this spec adds no limits of its own.
+            $('#up-server-error').innerHTML = '<div class="alert alert--danger" role="alert"><span data-icon="circle-x"></span><div><p class="alert__title">Không tải lên được</p><p>Máy chủ trả về: “Tải tệp thất bại. Vui lòng thử lại.”</p></div></div>';
+            UI.refresh($('#up-server-error'));
+            return;
+          }
+          var internal = acc.owner ? $('#up-internal').checked : true;
+          D.files.push({ id: 'f-' + Date.now(), eventId: ev.id, name: file.name, size: fmtSize(file.size), by: D.currentUser().id, at: nowIso(), internal: internal });
+          UI.closeModal('m-upload');
+          renderRows();
+          UI.toast('Đã tải lên ' + file.name + (internal ? ' (nội bộ).' : '.'), 'success');
+        }, 700);
+      }
+
+      // ---------------- Preview / download ----------------
+      function openPreview(f) {
+        previewing = f;
+        var e = ext(f.name);
+        $('#m-preview-t').textContent = f.name;
+        $('#m-preview-d').textContent = f.size + ' · ' + D.person(f.by).name + ' · ' + D.fmtDateTime(f.at);
+        $('#m-preview-body').innerHTML = e === 'pdf'
+          ? '<div class="preview-page" aria-label="Trang 1 của ' + esc(f.name) + '"><div class="preview-line" style="width:60%;height:12px"></div>' + [92, 100, 84, 96, 70, 100, 88, 54].map(function (w) { return '<div class="preview-line" style="width:' + w + '%"></div>'; }).join('') + '<p class="text-xs muted" style="margin-top:12px;text-align:center">Trang 1</p></div>'
+          : '<div class="preview-image" role="img" aria-label="Ảnh ' + esc(f.name) + '"><span data-icon="eye" data-icon-class="icon--lg"></span></div>';
+        UI.openModal('m-preview');
+      }
+      function download(f) { UI.toast('Đang tải xuống ' + f.name + '.', 'info'); }
+
+      // ---------------- Rename / delete / internal flag ----------------
+      function openRename(f) {
+        editing = f;
+        $('#rn-name').value = f.name;
+        $('#f-rn').classList.remove('has-error'); $('#rn-name').setAttribute('aria-invalid', 'false'); $('#rn-e').hidden = true;
+        UI.openModal('m-rename');
+      }
+      function submitRename() {
+        var v = $('#rn-name').value.trim();
+        if (!v) { $('#f-rn').classList.add('has-error'); $('#rn-name').setAttribute('aria-invalid', 'true'); $('#rn-e').hidden = false; $('#rn-name').focus(); return; }
+        editing.name = v;
+        UI.closeModal('m-rename'); renderRows();
+        UI.toast('Đã đổi tên tệp.', 'success');
+      }
+      function remove(f) {
+        UI.confirm({ title: 'Xóa tệp này?', body: '<strong>' + esc(f.name) + '</strong> sẽ bị xóa khỏi Event với mọi thành viên.', danger: true, confirmText: 'Xóa tệp' })
+          .then(function (res) {
+            if (!res.ok) return;
+            D.files.splice(D.files.indexOf(f), 1);
+            renderRows();
+            UI.toast('Đã xóa ' + f.name + '.', 'info');
+          });
+      }
+      function toggleInternal(input) {
+        var f = D.byId(D.files, input.dataset.internal), next = input.checked;
+        input.checked = f.internal;   // wait for confirmation
+        UI.confirm(next
+          ? { title: 'Đánh dấu nội bộ?', body: '<strong>' + esc(f.name) + '</strong> sẽ rời khỏi danh sách có thể chia sẻ cho khách.', confirmText: 'Đánh dấu nội bộ', icon: 'lock' }
+          : { title: 'Cho phép chia sẻ tệp này?', body: '<strong>' + esc(f.name) + '</strong> sẽ có trong danh sách có thể chia sẻ ở Chia sẻ cho khách. Chưa có khách nào thấy tệp cho tới khi bạn tạo liên kết chia sẻ.', confirmText: 'Bỏ cờ nội bộ', icon: 'share' }
+        ).then(function (res) {
+          if (!res.ok) return;
+          f.internal = next; renderRows();
+          UI.toast(next ? 'Tệp đã là nội bộ.' : 'Tệp đã có thể chia sẻ cho khách.', 'success');
+        });
+      }
+
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest('#btn-upload, #btn-upload-empty, #up-submit, #rn-submit, #m-preview-dl, [data-preview], [data-download], [data-rename], [data-delete]');
+        if (!t || t.disabled) return;
+        if (t.id === 'btn-upload' || t.id === 'btn-upload-empty') openUpload();
+        else if (t.id === 'up-submit') submitUpload(t);
+        else if (t.id === 'rn-submit') submitRename();
+        else if (t.id === 'm-preview-dl') download(previewing);
+        else if (t.dataset.preview) openPreview(D.byId(D.files, t.dataset.preview));
+        else if (t.dataset.download) download(D.byId(D.files, t.dataset.download));
+        else if (t.dataset.rename) openRename(D.byId(D.files, t.dataset.rename));
+        else if (t.dataset.delete) remove(D.byId(D.files, t.dataset.delete));
+      });
+      document.addEventListener('change', function (e) { if (e.target.dataset.internal) toggleInternal(e.target); });
+    })();
+  </script>
+</body>
+</html>

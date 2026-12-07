@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đóng sự kiện · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .cond-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+    .cond-list li { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+    .cond-ok { color: var(--color-brand-green-dark-app); }
+    .cond-no { color: var(--color-icon-app); }
+    .task-row { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--color-stroke2-app); border-radius: var(--radius-lg); }
+    .task-row.has-error { border-color: var(--color-status-no-response-app); }
+    .task-row__top { display: flex; align-items: center; gap: 12px; }
+    .task-row__actions { display: flex; gap: 6px; margin-left: auto; flex: none; }
+    .hc-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .hc-row .input { max-width: 200px; }
+    .sim-links { display: flex; flex-wrap: wrap; gap: 6px; }
+  </style>
+</head>
+<body data-screen="s19" data-event="ev-04">
+
+  <div class="page" data-state-root data-skeleton="detail">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="flag"></span>
+        <div>
+          <h2 class="page-title">Đóng sự kiện</h2>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack">
+      <ol class="stepper" id="stepper" aria-label="Các bước đóng sự kiện"></ol>
+      <div id="banners" class="stack stack--sm"></div>
+      <div class="grid grid--main-side">
+        <div class="stack" id="close-main"></div>
+        <aside class="stack" aria-label="Tóm tắt đóng sự kiện">
+          <section class="card" aria-labelledby="sum-h">
+            <h3 class="card__title" id="sum-h" style="margin-bottom:12px">Tóm tắt</h3>
+            <dl class="dl" id="summary" style="grid-template-columns:130px minmax(0,1fr);font-size:13px"></dl>
+          </section>
+          <div id="purchase-warn"></div>
+        </aside>
+      </div>
+      <div class="demo-sim">
+        <span class="demo-sim__label"><span data-icon="info" data-icon-class="icon--sm"></span>Mô phỏng</span>
+        <span>Event mẫu theo giai đoạn:</span>
+        <div class="sim-links" id="sim-links"></div>
+        <label class="choice" id="sim-ended-wrap"><input type="checkbox" id="sim-ended">Giả lập ngày kết thúc đã qua</label>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+      var PHASES = ['planning', 'ready', 'live', 'post_event', 'closed_operational', 'closed_financial'];
+      var SAMPLE_EVENTS = ['ev-02', 'ev-04', 'ev-05', 'ev-06'];
+      // Page-local: approved purchase requests not yet turned into expenses (warning + financial-close block).
+      [{ id: 'pr-c19-1', eventId: 'ev-04', item: 'Thuê loa kéo cho điểm trường', qty: 2, unit: 'bộ', vendorId: null, estimate: 1800000, quoteFile: null, status: 'approved', by: 'p07', at: '2026-11-20T09:00' },
+       { id: 'pr-c19-2', eventId: 'ev-05', item: 'In kỷ yếu hội thảo', qty: 150, unit: 'cuốn', vendorId: 'vd-02', estimate: 2400000, quoteFile: 'bao-gia-ky-yeu.pdf', status: 'approved', by: 'p08', at: '2026-11-10T10:00' }]
+        .forEach(function (p) { if (!D.byId(D.purchases, p.id)) D.purchases.push(p); });
+
+      var ev = null, me = null, sim = { ended: false }, forms = {};
+
+      function nowIso() { var d = new Date(); return D.TODAY + 'T' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+      function phaseIdx(p) { return PHASES.indexOf(p); }
+      function closing() { return ev.closing || { status: 'not_started' }; }
+      function isOwner() { var m = D.eventMember(ev.id, me.id); return !!m && m.role === 'owner'; }
+      function isCoord() { return D.can('gate.coord'); }
+      function isFinance() { return D.can('expense.manage'); }
+      function money() { return D.canSeeEventMoney(ev.id); }
+      function ended() { return sim.ended || ev.end.slice(0, 10) < D.TODAY; }
+      function openRequired() { return D.tasks.filter(function (t) { return t.eventId === ev.id && t.required && t.status !== 'done'; }); }
+      function drafts() { return D.expenses.filter(function (x) { return x.eventId === ev.id && x.status === 'draft'; }); }
+      function pendingPurchases() { return D.purchases.filter(function (p) { return p.eventId === ev.id && p.status === 'approved' && !p.expenseId; }); }
+      function form() {
+        if (!forms[ev.id]) forms[ev.id] = { hc: ev.closing && ev.closing.actualHeadcount != null ? String(ev.closing.actualHeadcount) : '', noCount: false, note: (ev.closing && ev.closing.note) || '', waive: {} };
+        return forms[ev.id];
+      }
+      function audit(action, detail, reason, isMoney) {
+        D.audit.unshift({ id: 'au-' + Date.now(), at: nowIso(), actorId: me.id, action: action, target: ev.id, version: null, detail: detail, reason: reason || undefined, money: isMoney || undefined });
+      }
+
+      // ---------------- Stepper, summary, banners ----------------
+      function renderStepper() {
+        var pi = phaseIdx(ev.phase), st = closing().status;
+        var steps = [
+          ['Sau sự kiện', pi >= 3, pi < 3],
+          ['Gửi báo cáo đóng', st === 'submitted' || st === 'confirmed', pi === 3 && st !== 'submitted'],
+          ['Coordinator xác nhận', pi >= 4, st === 'submitted'],
+          ['Đóng tài chính', pi === 5, pi === 4]
+        ];
+        $('#stepper').innerHTML = steps.map(function (s, i) {
+          return '<li class="stepper__step' + (s[1] ? ' is-done' : s[2] ? ' is-current' : '') + '"' + (s[2] && !s[1] ? ' aria-current="step"' : '') + '><span class="stepper__dot">' + (s[1] ? '<span data-icon="check" data-icon-class="icon--sm"></span>' : (i + 1)) + '</span>' + s[0] + '</li>';
+        }).join('');
+      }
+      function renderSummary() {
+        var c = closing(), fin = D.eventFinance(ev);
+        var rows = [
+          ['Giai đoạn', D.badge('phase', ev.phase)],
+          ['Kết thúc', D.fmtDateTime(ev.end)],
+          ['Báo cáo đóng', D.badge('closing', c.status)],
+          ['Việc bắt buộc mở', openRequired().length ? openRequired().length + ' việc · <a class="link" href="' + UI.eventHref('s12-event-tasks.html') + '">Xem việc</a>' : 'Không còn'],
+          ['Sĩ số dự kiến', ev.headcount.toLocaleString('vi-VN') + ' người']
+        ];
+        if (money()) rows.push(['Hạn mức', D.fmtMoney(ev.allocation)], ['Đã chi', D.fmtMoney(fin.expense)], ['Expense nháp', fin.draftCount ? fin.draftCount + ' dòng · ' + D.fmtMoney(fin.draft) : 'Không còn']);
+        $('#summary').innerHTML = rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('');
+        var pp = pendingPurchases();
+        $('#purchase-warn').innerHTML = pp.length && phaseIdx(ev.phase) >= 3 && ev.phase !== 'closed_financial'
+          ? '<div class="alert alert--warning"><span data-icon="alert-triangle"></span><div><p class="alert__title">' + pp.length + ' đề nghị mua đã duyệt chưa thành expense</p>' +
+            '<ul style="margin:4px 0 0;padding-left:18px">' + pp.map(function (p) { return '<li>' + esc(p.item) + (money() ? ' · ' + D.fmtMoney(p.estimate) : '') + '</li>'; }).join('') + '</ul>' +
+            '<p style="margin-top:6px">Không tự tạo expense và không chặn đóng vận hành. Đóng tài chính bị chặn cho tới khi đối chứng từ.</p>' +
+            '<p style="margin-top:6px"><a class="link" href="' + UI.eventHref('s28-event-purchases.html') + '">Mở đề nghị mua</a></p></div></div>'
+          : '';
+      }
+      function renderBanners() {
+        var c = closing(), out = [];
+        if (ev.cancelled) out.push('<div class="alert"><span data-icon="info"></span><div><p class="alert__title">Sự kiện bị hủy sau khi cấp, Coordinator đã mở đóng sớm</p><p>' + esc(ev.cancelled.reason) + '</p><p class="text-xs muted" style="margin-top:4px">' + esc(D.person(ev.cancelled.by).name) + ' · ' + D.fmtDateTime(ev.cancelled.at) + '. Lịch sử được giữ, expense đã ghi không bị xóa' + (money() && ev.cancelled.released ? ', ' + D.fmtMoney(ev.cancelled.released) + ' hạn mức chưa chi đã trả về quỹ' : ', phần hạn mức chưa chi đã trả về quỹ') + '.</p></div></div>');
+        if (c.status === 'returned') out.push('<div class="alert alert--danger" role="alert"><span data-icon="rotate-ccw"></span><div><p class="alert__title">Coordinator trả lại báo cáo đóng</p><p>' + esc(c.returnReason) + '</p><p class="text-xs muted" style="margin-top:4px">' + esc(D.person(c.returnedBy).name) + ' · ' + D.fmtDateTime(c.returnedAt) + '</p></div></div>');
+        if (ev.phase === 'closed_operational') out.push('<div class="alert alert--success"><span data-icon="circle-check"></span><div><p class="alert__title">Đã đóng vận hành</p><p>Coordinator ' + esc(D.person(c.confirmedBy).name) + ' xác nhận lúc ' + D.fmtDateTime(c.confirmedAt) + '. Task còn lại không bị xóa. Không cấp thêm hạn mức trừ khi Finance Officer mở lại bằng một quyết định có lý do.</p></div></div>');
+        if (ev.phase === 'closed_financial') out.push('<div class="alert alert--success"><span data-icon="circle-check"></span><div><p class="alert__title">Đã đóng tài chính</p><p>' + esc(D.person(c.financialClosedBy).name) + ' đóng lúc ' + D.fmtDateTime(c.financialClosedAt) + '. Không ghi expense mới. Finance Officer chỉ Void với lý do để sửa sai.</p></div></div>');
+        $('#banners').innerHTML = out.join('');
+      }
+
+      // ---------------- Report (read-only) ----------------
+      function reportHtml() {
+        var c = closing(), waivers = c.waivers || [];
+        var done = D.tasks.filter(function (t) { return t.eventId === ev.id && t.required && t.status === 'done'; });
+        var hc = c.actualHeadcount != null ? c.actualHeadcount.toLocaleString('vi-VN') + ' người' : '<span class="muted">Chưa có số</span>';
+        return '<section class="card card--flat" aria-labelledby="rep-h"><div class="card__head"><h3 class="card__title" id="rep-h"><span data-icon="file-text"></span>Báo cáo đóng vận hành</h3>' + D.badge('closing', c.status) + '</div>' +
+          '<dl class="dl"><dt>Sĩ số thực tế</dt><dd>' + hc + '</dd>' +
+          '<dt>Việc bắt buộc</dt><dd>' + done.length + ' đã hoàn thành' + (waivers.length ? ', ' + waivers.length + ' được miễn' : '') +
+          (waivers.length ? '<ul class="text-sm" style="margin:6px 0 0;padding-left:18px;font-weight:400">' + waivers.map(function (w) { var t = D.byId(D.tasks, w.taskId); return '<li>Miễn "' + esc(t ? t.name : w.taskId) + '": ' + esc(w.reason) + '</li>'; }).join('') + '</ul>' : '') + '</dd>' +
+          '<dt>Ghi chú</dt><dd>' + (c.note ? esc(c.note) : '<span class="muted">Không có</span>') + '</dd>' +
+          (c.submittedBy ? '<dt>Người gửi</dt><dd>' + esc(D.person(c.submittedBy).name) + ' · ' + D.fmtDateTime(c.submittedAt) + '</dd>' : '') +
+          (c.confirmedBy ? '<dt>Xác nhận</dt><dd>' + esc(D.person(c.confirmedBy).name) + ' · ' + D.fmtDateTime(c.confirmedAt) + '</dd>' : '') +
+          '</dl></section>';
+      }
+
+      // ---------------- Stage A: before Post-event ----------------
+      function preHtml() {
+        var endOk = ended();
+        var html = '<section class="card card--flat" aria-labelledby="cond-h"><div class="card__head"><h3 class="card__title" id="cond-h"><span data-icon="list-checks"></span>Điều kiện để đóng</h3></div>' +
+          '<ul class="cond-list"><li><span class="cond-no" data-icon="circle-dashed"></span>Event ở giai đoạn Sau sự kiện (hiện tại: ' + D.status.phase[ev.phase].label + ')</li>' +
+          '<li><span class="' + (endOk ? 'cond-ok' : 'cond-no') + '" data-icon="' + (endOk ? 'circle-check' : 'circle-dashed') + '"></span>Ngày kết thúc đã qua (' + D.fmtDate(ev.end) + ')</li></ul>';
+        if (isOwner()) html += '<div class="stack stack--sm" style="margin-top:16px"><button type="button" class="btn" id="btn-post" style="align-self:flex-start"><span data-icon="arrow-right"></span>Chuyển sang Sau sự kiện</button><p class="hint">' + (endOk ? 'Sau khi chuyển, bạn điền báo cáo đóng vận hành và gửi Coordinator.' : 'Ngày kết thúc ' + D.fmtDate(ev.end) + ' chưa qua. Nút mở khi sự kiện đã kết thúc.') + '</p></div>';
+        else html += '<p class="hint" style="margin-top:12px">Event Owner chuyển Event sang Sau sự kiện khi ngày kết thúc đã qua.</p>';
+        html += '</section>';
+        if (isCoord()) html += '<section class="card card--flat" aria-labelledby="early-h"><div class="card__head"><h3 class="card__title" id="early-h"><span data-icon="alert-triangle"></span>Sự kiện bị hủy sau khi cấp</h3></div>' +
+          '<p class="text-sm">Coordinator mở đóng sớm với lý do. Lịch sử được giữ, expense đã ghi không bị xóa, phần hạn mức chưa chi trả về quỹ. Owner vẫn gửi báo cáo đóng như bình thường.</p>' +
+          '<button type="button" class="btn btn--danger-outline" id="btn-early" style="margin-top:12px">Mở đóng sớm</button></section>';
+        return html;
+      }
+
+      // ---------------- Stage B: operational closing form ----------------
+      function formHtml() {
+        var f = form(), tasks = openRequired();
+        return '<section class="card card--flat" aria-labelledby="form-h"><div class="card__head"><h3 class="card__title" id="form-h"><span data-icon="flag"></span>Báo cáo đóng vận hành</h3><span class="card__subtitle">Owner gửi, Coordinator xác nhận</span></div>' +
+          '<form class="form" id="close-form" novalidate>' +
+          '<div class="field" id="f-hc"><label class="label" for="c-hc">Sĩ số thực tế<span class="req" aria-hidden="true">*</span></label><div class="hc-row">' +
+          '<div class="input-affix" style="max-width:200px"><input class="input num" id="c-hc" inputmode="numeric" value="' + esc(f.hc) + '"' + (f.noCount ? ' disabled' : '') + ' aria-describedby="c-hc-h c-hc-e"><span class="input-affix__suffix">người</span></div>' +
+          '<label class="choice"><input type="checkbox" id="c-nocount"' + (f.noCount ? ' checked' : '') + '>Chưa có số (chưa điểm danh)</label></div>' +
+          '<p class="hint" id="c-hc-h">Dự kiến ' + ev.headcount.toLocaleString('vi-VN') + ' người. Để trống phải chọn "Chưa có số" để ghi nhận.</p>' +
+          '<p class="error-text" id="c-hc-e" role="alert" hidden><span data-icon="alert-triangle"></span>Nhập sĩ số thực tế hoặc chọn "Chưa có số".</p></div>' +
+          '<div class="field"><span class="label">Việc bắt buộc còn mở</span>' +
+          (tasks.length ? '<p class="hint" style="margin:0 0 4px">Mỗi việc phải được đánh dấu hoàn thành hoặc miễn với lý do.</p><div class="stack stack--sm">' + tasks.map(function (t) {
+            var w = f.waive[t.id];
+            return '<div class="task-row" id="tr-' + t.id + '"><div class="task-row__top"><div style="min-width:0"><div class="cell-title">' + esc(t.name) + '</div><div class="cell-sub">' + (t.assigneeId ? esc(D.person(t.assigneeId).name) : 'Chưa gán') + ' · hạn ' + D.fmtDate(t.due) + '</div></div>' + D.badge('task', t.status, 'badge--sm') +
+              '<div class="task-row__actions"><button type="button" class="btn btn--sm btn--outline" data-done="' + t.id + '"><span data-icon="check"></span>Hoàn thành</button>' +
+              '<button type="button" class="btn btn--sm ' + (w ? 'btn--secondary' : 'btn--ghost') + '" data-waive="' + t.id + '" aria-pressed="' + !!w + '">' + (w ? 'Bỏ miễn' : 'Miễn') + '</button></div></div>' +
+              (w ? '<div class="field"><label class="label" for="w-' + t.id + '">Lý do miễn<span class="req" aria-hidden="true">*</span></label><textarea class="textarea" id="w-' + t.id + '" data-waive-reason="' + t.id + '" rows="2" style="min-height:64px" placeholder="Ví dụ: Nhà hảo tâm không cần thư cảm ơn bản giấy" aria-describedby="we-' + t.id + '">' + esc(w.reason) + '</textarea><p class="error-text" id="we-' + t.id + '" role="alert" hidden><span data-icon="alert-triangle"></span>Nhập lý do miễn.</p></div>' : '') +
+              '<p class="error-text" id="te-' + t.id + '" role="alert" hidden><span data-icon="alert-triangle"></span>Đánh dấu hoàn thành hoặc miễn với lý do.</p></div>';
+          }).join('') + '</div>' : '<p class="empty-inline">Mọi việc bắt buộc đã hoàn thành.</p>') + '</div>' +
+          '<div class="field"><label class="label" for="c-note">Ghi chú</label><textarea class="textarea" id="c-note" placeholder="Kết quả, sự cố, việc cần làm tiếp">' + esc(f.note) + '</textarea></div>' +
+          '<div class="form-actions"><button type="submit" class="btn" id="btn-send"><span data-icon="send"></span>Gửi Coordinator xác nhận</button></div>' +
+          '</form></section>';
+      }
+      function submittedHtml() {
+        var html = reportHtml();
+        if (isCoord()) html += '<section class="card card--flat"><div class="row row--wrap" style="gap:10px"><button type="button" class="btn" id="btn-confirm"><span data-icon="badge-check"></span>Xác nhận đóng vận hành</button><button type="button" class="btn btn--danger-outline" id="btn-return"><span data-icon="rotate-ccw"></span>Trả lại Owner</button></div><p class="hint" style="margin-top:8px">Xác nhận chuyển Event sang Đã đóng vận hành. Trả lại cần lý do để Owner sửa.</p></section>';
+        else html += '<div class="alert alert--info"><span data-icon="hourglass"></span><span>Báo cáo đã gửi, chờ Coordinator xác nhận hoặc trả lại.</span></div>';
+        return html;
+      }
+
+      // ---------------- Finance block (Finance Officer only) ----------------
+      function financeHtml() {
+        var ds = drafts(), pp = pendingPurchases(), fin = D.eventFinance(ev), closedFin = ev.phase === 'closed_financial';
+        if (closedFin) {
+          var released = ev.fundSource === 'fund' ? Math.max(0, ev.allocation - fin.expense) : 0;
+          return '<section class="card card--flat" aria-labelledby="fin-h"><div class="card__head"><h3 class="card__title" id="fin-h"><span data-icon="wallet"></span>Tài chính đã đóng</h3>' + D.badge('phase', 'closed_financial') + '</div>' +
+            '<dl class="dl"><dt>Hạn mức đã cấp</dt><dd class="num">' + D.fmtMoney(ev.allocation) + (ev.fundSource === 'self' ? ' (tự túc)' : '') + '</dd><dt>Đã chi</dt><dd class="num">' + D.fmtMoney(fin.expense) + '</dd><dt>Trả về quỹ</dt><dd class="num">' + D.fmtMoney(released) + '</dd></dl>' +
+            '<p class="hint" style="margin-top:10px">Khóa ghi expense mới. Void vẫn cần lý do của Finance Officer và được ghi audit.</p></section>';
+        }
+        var reasons = [];
+        if (ev.phase !== 'closed_operational') reasons.push('Event chưa đóng vận hành.');
+        if (ds.length) reasons.push('Còn ' + ds.length + ' expense ở trạng thái Nháp.');
+        if (pp.length) reasons.push('Còn ' + pp.length + ' đề nghị mua đã duyệt chưa thành expense, chưa đối chứng từ.');
+        return '<section class="card card--flat" aria-labelledby="fin-h"><div class="card__head"><h3 class="card__title" id="fin-h"><span data-icon="wallet"></span>Đóng tài chính</h3><span class="card__subtitle">Chỉ Finance Officer</span></div>' +
+          '<div class="stack">' +
+          '<div><p class="fw-500 text-sm" style="margin-bottom:8px">Expense nháp (' + ds.length + ')</p>' +
+          (ds.length ? '<div class="table-wrap"><table class="table"><thead><tr><th scope="col" class="col-title">Hạng mục</th><th scope="col" class="col-num">Số tiền</th><th scope="col">Tạo lúc</th><th scope="col"><span class="sr-only">Thao tác</span></th></tr></thead><tbody>' +
+            ds.map(function (x) { return '<tr><td class="cell-title">' + esc(x.category) + '</td><td class="num">' + D.fmtMoney(x.amount) + '</td><td class="nowrap">' + D.fmtDateTime(x.at) + '</td><td><div class="row" style="gap:6px;justify-content:flex-end"><button type="button" class="btn btn--sm btn--outline" data-record="' + x.id + '">Ghi nhận</button><button type="button" class="btn btn--sm btn--ghost" data-void="' + x.id + '">Void</button></div></td></tr>'; }).join('') +
+            '</tbody></table></div>' : '<p class="empty-inline">Không còn expense nháp.</p>') + '</div>' +
+          (pp.length ? '<div><p class="fw-500 text-sm" style="margin-bottom:8px">Đề nghị mua đã duyệt chưa thành expense (' + pp.length + ')</p><ul class="list">' +
+            pp.map(function (p) { return '<li class="list__item"><span class="list__main"><span class="list__title" style="display:block">' + esc(p.item) + '</span><span class="list__meta">' + p.qty + ' ' + esc(p.unit) + ' · ước tính ' + D.fmtMoney(p.estimate) + (p.quoteFile ? ' · báo giá ' + esc(p.quoteFile) : ' · chưa có báo giá') + '</span></span><button type="button" class="btn btn--sm btn--outline" data-from-pr="' + p.id + '">Ghi expense từ đề nghị</button></li>'; }).join('') + '</ul></div>' : '') +
+          '<div class="divider"></div>' +
+          '<div class="row row--between row--wrap" style="gap:12px"><p class="text-sm">Available hiện tại: <strong class="num">' + D.fmtMoney(fin.available) + '</strong>. Đóng tài chính trả phần chưa chi về quỹ.</p><button type="button" class="btn" id="btn-close-fin"><span data-icon="lock"></span>Đóng tài chính</button></div>' +
+          (reasons.length ? '<ul class="hint" style="margin:0;padding-left:18px">' + reasons.map(function (r) { return '<li>' + r + '</li>'; }).join('') + '</ul>' : '') +
+          '</div></section>';
+      }
+
+      // ---------------- Render ----------------
+      function renderMain() {
+        var pi = phaseIdx(ev.phase), st = closing().status, html = '';
+        if (pi < 3) html = preHtml();
+        else if (ev.phase === 'post_event') {
+          if (st === 'submitted') html = submittedHtml();
+          else if (isOwner()) html = formHtml();
+          else html = '<div class="alert alert--info"><span data-icon="info"></span><span>Event Owner (' + esc(D.person(ev.ownerId).name) + ') đang chuẩn bị báo cáo đóng: sĩ số thực tế, việc bắt buộc còn mở, ghi chú.</span></div>' +
+            (openRequired().length ? '<section class="card card--flat"><h3 class="card__title" style="margin-bottom:10px">Việc bắt buộc còn mở</h3><ul class="list">' + openRequired().map(function (t) { return '<li class="list__item"><span class="list__main"><span class="list__title" style="display:block">' + esc(t.name) + '</span><span class="list__meta">' + (t.assigneeId ? esc(D.person(t.assigneeId).name) : 'Chưa gán') + ' · hạn ' + D.fmtDate(t.due) + '</span></span>' + D.badge('task', t.status) + '</li>'; }).join('') + '</ul></section>' : '');
+        } else html = reportHtml();
+        if (isFinance() && pi >= 3) html += financeHtml();
+        $('#close-main').innerHTML = html;
+        var post = $('#btn-post');
+        if (post) UI.setDisabled(post, ended() ? null : 'Ngày kết thúc ' + D.fmtDate(ev.end) + ' chưa qua.');
+        var cf = $('#btn-close-fin');
+        if (cf) { var r = UI.$$('#close-main .hint li').map(function (li) { return li.textContent; }); UI.setDisabled(cf, r.length ? r.join(' ') : null); }
+      }
+      function renderSim() {
+        $('#sim-links').innerHTML = SAMPLE_EVENTS.map(function (id) {
+          var e = D.event(id); if (D.visibleEvents().indexOf(e) === -1) return '';
+          return '<a class="pill' + (e === ev ? ' is-active' : '') + '" href="s19-event-closing.html?event=' + id + '"' + (e === ev ? ' aria-current="page"' : '') + '>' + esc(e.code) + ' · ' + D.status.phase[e.phase].label + '</a>';
+        }).join('');
+        $('#sim-ended-wrap').hidden = phaseIdx(ev.phase) >= 3 || ev.end.slice(0, 10) < D.TODAY;
+        $('#sim-ended').checked = sim.ended;
+      }
+      function renderAll() {
+        var sub = { planning: 'Chưa tới bước đóng', ready: 'Chưa tới bước đóng', live: 'Sự kiện đang diễn ra', post_event: 'Báo cáo đóng vận hành', closed_operational: 'Chờ đóng tài chính', closed_financial: 'Đã đóng hoàn toàn' };
+        $('#subtitle').textContent = sub[ev.phase] + ' · đóng vận hành và đóng tài chính là hai bước riêng';
+        renderStepper(); renderBanners(); renderSummary(); renderMain(); renderSim();
+        UI.refresh();
+      }
+      function afterChange(msg, type) { UI.renderChrome(); renderAll(); if (msg) UI.toast(msg, type); }
+
+      UI.render(function (ctx) {
+        ev = ctx.event; me = ctx.user;
+        if (D.visibleEvents().indexOf(ev) === -1) return;   // shell shows forbidden
+        renderAll();
+      });
+
+      // ---------------- Actions ----------------
+      function moveToPost() {
+        if (!ended() || !isOwner()) return;
+        UI.confirm({ title: 'Chuyển sang Sau sự kiện?', body: 'Event không còn ở giai đoạn ' + D.status.phase[ev.phase].label + '. Bạn điền báo cáo đóng vận hành ở bước tiếp theo.', confirmText: 'Chuyển giai đoạn', icon: 'arrow-right' })
+          .then(function (res) { if (!res.ok) return; ev.phase = 'post_event'; afterChange('Event đã ở giai đoạn Sau sự kiện.', 'success'); });
+      }
+      function earlyClose() {
+        UI.confirm({ title: 'Mở đóng sớm cho ' + ev.name + '?', body: 'Dùng khi sự kiện bị hủy sau khi đã cấp. Event chuyển sang Sau sự kiện, phần hạn mức chưa chi trả về quỹ. Expense đã ghi không bị xóa.', danger: true, requireReason: true, reasonLabel: 'Lý do hủy', reasonPlaceholder: 'Ví dụ: Sân trung tâm sửa chữa đột xuất, ban tổ chức hủy chương trình', confirmText: 'Mở đóng sớm' })
+          .then(function (res) {
+            if (!res.ok) return;
+            var spent = D.eventFinance(ev).expense, from = ev.allocation, released = Math.max(0, from - spent);
+            if (released && ev.fundSource === 'fund') {
+              D.fund.allocationChanges.push({ id: 'ac-' + Date.now(), eventId: ev.id, at: nowIso(), from: from, to: spent, reason: 'Hủy sự kiện: ' + res.reason, by: me.id });
+              ev.allocation = spent;
+              audit('allocation.change', 'Hạn mức ' + D.fmtMoney(from) + ' → ' + D.fmtMoney(spent) + ' do hủy sự kiện', res.reason, true);
+            }
+            ev.cancelled = { reason: res.reason, by: me.id, at: nowIso(), released: released };
+            ev.phase = 'post_event';
+            afterChange('Đã mở đóng sớm. Owner gửi báo cáo đóng để Coordinator xác nhận.', 'info');
+          });
+      }
+      function collectForm() {
+        var f = form(); if (!$('#close-form')) return f;
+        f.hc = $('#c-hc').value.trim(); f.noCount = $('#c-nocount').checked; f.note = $('#c-note').value;
+        UI.$$('[data-waive-reason]').forEach(function (t) { f.waive[t.dataset.waiveReason].reason = t.value; });
+        return f;
+      }
+      function submitForm() {
+        var f = collectForm(), first = null;
+        var hcBad = !f.noCount && !/^\d+$/.test(f.hc.replace(/\./g, ''));
+        $('#f-hc').classList.toggle('has-error', hcBad); $('#c-hc').setAttribute('aria-invalid', String(hcBad)); $('#c-hc-e').hidden = !hcBad;
+        if (hcBad) first = '#c-hc';
+        openRequired().forEach(function (t) {
+          var w = f.waive[t.id], noAction = !w, noReason = !!w && !w.reason.trim();
+          $('#tr-' + t.id).classList.toggle('has-error', noAction || noReason);
+          $('#te-' + t.id).hidden = !noAction;
+          if (w) { $('#we-' + t.id).hidden = !noReason; $('#w-' + t.id).setAttribute('aria-invalid', String(noReason)); $('#w-' + t.id).closest('.field').classList.toggle('has-error', noReason); }
+          if ((noAction || noReason) && !first) first = noReason ? '#w-' + t.id : '[data-done="' + t.id + '"]';
+        });
+        if (first) { $(first).focus(); return; }
+        var waivers = openRequired().map(function (t) { return { taskId: t.id, reason: f.waive[t.id].reason.trim() }; });
+        ev.closing = { status: 'submitted', actualHeadcount: f.noCount ? null : parseInt(f.hc.replace(/\./g, ''), 10), noCount: f.noCount, waivers: waivers, note: f.note.trim(), submittedBy: me.id, submittedAt: nowIso() };
+        afterChange('Đã gửi báo cáo đóng. Coordinator sẽ xác nhận hoặc trả lại.', 'success');
+      }
+      function confirmClose() {
+        UI.confirm({ title: 'Xác nhận đóng vận hành?', body: 'Event chuyển sang Đã đóng vận hành. Task còn lại không bị xóa. Finance Officer đóng tài chính ở bước riêng.', confirmText: 'Xác nhận', icon: 'badge-check' })
+          .then(function (res) {
+            if (!res.ok) return;
+            var c = ev.closing; c.status = 'confirmed'; c.confirmedBy = me.id; c.confirmedAt = nowIso();
+            ev.phase = 'closed_operational';
+            audit('event.close_operational', 'Xác nhận đóng vận hành ' + ev.code);
+            afterChange('Đã đóng vận hành. Audit đã ghi một dòng.', 'success');
+          });
+      }
+      function returnClose() {
+        UI.confirm({ title: 'Trả lại báo cáo đóng?', body: 'Owner thấy lý do, sửa và gửi lại.', danger: true, requireReason: true, reasonLabel: 'Lý do trả lại', reasonPlaceholder: 'Ví dụ: Thiếu lý do miễn việc gửi thư cảm ơn', confirmText: 'Trả lại' })
+          .then(function (res) {
+            if (!res.ok) return;
+            var c = ev.closing; c.status = 'returned'; c.returnReason = res.reason; c.returnedBy = me.id; c.returnedAt = nowIso();
+            afterChange('Đã trả lại báo cáo cho Owner.', 'info');
+          });
+      }
+      function recordDraft(x) {
+        var fin = D.eventFinance(ev);
+        if (fin.available - x.amount < 0) { UI.toast('Không ghi được: Available sẽ âm (' + D.fmtMoney(fin.available - x.amount) + '). Nâng hạn mức ở Ngân sách Event trước.', 'error'); return; }
+        UI.confirm({ title: 'Ghi nhận expense?', body: esc(x.category) + ' · <strong>' + D.fmtMoney(x.amount) + '</strong>. Available còn ' + D.fmtMoney(fin.available - x.amount) + '.', confirmText: 'Ghi nhận', icon: 'banknote' })
+          .then(function (res) {
+            if (!res.ok) return;
+            x.status = 'recorded'; x.at = nowIso();
+            audit('expense.create', 'Ghi expense ' + D.fmtMoney(x.amount) + ' (' + x.category + ')', null, true);
+            afterChange('Đã ghi nhận expense.', 'success');
+          });
+      }
+      function voidDraft(x) {
+        UI.confirm({ title: 'Void expense nháp?', body: esc(x.category) + ' · ' + D.fmtMoney(x.amount) + '. Dòng được giữ trong lịch sử với trạng thái Đã hủy.', danger: true, requireReason: true, reasonLabel: 'Lý do void', confirmText: 'Void' })
+          .then(function (res) {
+            if (!res.ok) return;
+            x.status = 'void'; x.voidReason = res.reason;
+            audit('expense.void', 'Void ' + D.fmtMoney(x.amount), res.reason, true);
+            afterChange('Đã void expense.', 'info');
+          });
+      }
+      function expenseFromPurchase(p) {
+        var fin = D.eventFinance(ev);
+        if (fin.available - p.estimate < 0) { UI.toast('Không ghi được: Available sẽ âm. Nâng hạn mức ở Ngân sách Event trước.', 'error'); return; }
+        UI.confirm({ title: 'Ghi expense từ đề nghị mua?', body: 'Finance Officer ghi một expense đã đối chứng từ cho "' + esc(p.item) + '" · <strong>' + D.fmtMoney(p.estimate) + '</strong>. Hệ thống không tự tạo expense.', confirmText: 'Ghi expense', icon: 'banknote' })
+          .then(function (res) {
+            if (!res.ok) return;
+            var x = { id: 'ex-' + Date.now(), eventId: ev.id, category: p.item, amount: p.estimate, status: 'recorded', by: me.id, at: nowIso(), vendorId: p.vendorId || undefined, purchaseId: p.id };
+            D.expenses.push(x); p.expenseId = x.id;
+            audit('expense.create', 'Ghi expense ' + D.fmtMoney(p.estimate) + ' từ đề nghị mua', null, true);
+            afterChange('Đã ghi expense từ đề nghị mua.', 'success');
+          });
+      }
+      function closeFinancial() {
+        if (ev.phase !== 'closed_operational' || drafts().length || pendingPurchases().length) return;   // server guard
+        var fin = D.eventFinance(ev), released = ev.fundSource === 'fund' ? ev.allocation - fin.expense : 0;
+        UI.confirm({ title: 'Đóng tài chính ' + ev.code + '?', body: 'Đã chi ' + D.fmtMoney(fin.expense) + '. ' + (released ? D.fmtMoney(released) + ' chưa chi trả về quỹ. ' : '') + 'Sau khi đóng, không ghi expense mới; chỉ Void với lý do.', confirmText: 'Đóng tài chính', icon: 'lock' })
+          .then(function (res) {
+            if (!res.ok) return;
+            ev.phase = 'closed_financial'; ev.closing.financialClosedBy = me.id; ev.closing.financialClosedAt = nowIso();
+            audit('event.close_financial', 'Đóng tài chính ' + ev.code + (released ? ', trả về quỹ ' + D.fmtMoney(released) : ''), null, true);
+            afterChange('Đã đóng tài chính. Audit đã ghi một dòng.', 'success');
+          });
+      }
+
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest('#btn-post, #btn-early, #btn-confirm, #btn-return, #btn-close-fin, [data-done], [data-waive], [data-record], [data-void], [data-from-pr]');
+        if (!t || t.disabled) return;
+        if (t.id === 'btn-post') moveToPost();
+        else if (t.id === 'btn-early') earlyClose();
+        else if (t.id === 'btn-confirm') confirmClose();
+        else if (t.id === 'btn-return') returnClose();
+        else if (t.id === 'btn-close-fin') closeFinancial();
+        else if (t.dataset.done) {
+          collectForm();
+          var task = D.byId(D.tasks, t.dataset.done); task.status = 'done';
+          afterChange('Đã đánh dấu hoàn thành: ' + task.name + '.', 'success');
+        } else if (t.dataset.waive) {
+          var f = collectForm(), id = t.dataset.waive;
+          if (f.waive[id]) delete f.waive[id]; else f.waive[id] = { reason: '' };
+          renderMain(); UI.refresh();
+          if (f.waive[id]) $('#w-' + id).focus();
+        }
+        else if (t.dataset.record) recordDraft(D.byId(D.expenses, t.dataset.record));
+        else if (t.dataset.void) voidDraft(D.byId(D.expenses, t.dataset.void));
+        else if (t.dataset.fromPr) expenseFromPurchase(D.byId(D.purchases, t.dataset.fromPr));
+      });
+      document.addEventListener('submit', function (e) { if (e.target.id === 'close-form') { e.preventDefault(); submitForm(); } });
+      document.addEventListener('change', function (e) {
+        if (e.target.id === 'c-nocount') { var hc = $('#c-hc'); hc.disabled = e.target.checked; if (e.target.checked) hc.value = ''; }
+        else if (e.target.id === 'sim-ended') { sim.ended = e.target.checked; renderAll(); }
+      });
+    })();
+  </script>
+</body>
+</html>

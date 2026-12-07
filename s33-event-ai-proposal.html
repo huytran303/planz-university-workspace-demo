@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Ideate và Proposal · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .ai-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
+    .ai-side .list__item.is-active { background: var(--color-box-app); }
+    .ai-side .list__main { min-width: 0; flex: 1; }
+    .ai-side .list__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chat { display: flex; flex-direction: column; gap: 14px; min-height: 280px; max-height: 520px; overflow: auto; padding: 4px 2px 8px; }
+    .msg { max-width: 82%; padding: 10px 14px; border-radius: var(--radius-xl); font-size: 14px; line-height: 1.55; }
+    .msg--user { align-self: flex-end; background: var(--color-box2-app); color: var(--color-ink-app); white-space: pre-wrap; }
+    .msg--ai { align-self: flex-start; background: #fff; border: 1px solid var(--color-stroke2-app); }
+    .msg__meta { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-icon2-app); margin-bottom: 6px; }
+    .msg__actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .msg.is-streaming .md > :last-child::after { content: '▍'; margin-left: 2px; color: var(--color-icon2-app); }
+    .composer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; border-top: 1px solid var(--color-stroke1-app); padding-top: 14px; }
+    .composer .textarea { min-height: 64px; }
+    .editor-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+    .editor-grid .textarea { min-height: 460px; font-size: 13px; line-height: 1.6; }
+    .md-preview { border: 1px solid var(--color-stroke2-app); border-radius: var(--radius-lg); padding: 14px 18px; background: var(--color-box-app); max-height: 460px; min-height: 460px; overflow: auto; }
+    .md { font-size: 14px; line-height: 1.6; color: var(--color-body-app); }
+    .md h1 { font-size: 18px; margin: 0 0 8px; color: var(--color-ink-app); }
+    .md h2 { font-size: 15px; margin: 14px 0 6px; color: var(--color-ink-app); }
+    .md h3 { font-size: 14px; margin: 10px 0 4px; color: var(--color-ink-app); }
+    .md p { margin: 0 0 8px; }
+    .md ul, .md ol { margin: 0 0 8px; padding-left: 20px; }
+    .md > :first-child { margin-top: 0; }
+  </style>
+</head>
+<body data-screen="s33" data-event="ev-01">
+
+  <div class="page" data-state-root data-skeleton="detail">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="sparkles"></span>
+        <div>
+          <h1 class="page-title">AI Ideate và Proposal</h1>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+      <div class="page-header__actions" id="head-actions"></div>
+    </div>
+
+    <div data-state-view="data" class="stack">
+      <div id="banners" class="stack stack--sm"></div>
+
+      <div class="ai-layout">
+        <aside class="stack ai-side" aria-label="Session và Proposal">
+          <section class="card" aria-labelledby="ss-h">
+            <div class="card__head"><h2 class="card__title" id="ss-h"><span data-icon="message"></span>Session của bạn</h2><span class="card__subtitle" id="ss-count"></span></div>
+            <ul class="list" id="sessions"></ul>
+          </section>
+          <section class="card" aria-labelledby="pp-h">
+            <div class="card__head"><h2 class="card__title" id="pp-h"><span data-icon="file-text"></span>Proposal đã lưu</h2><span class="card__subtitle" id="pp-count"></span></div>
+            <ul class="list" id="proposals"></ul>
+          </section>
+          <div class="demo-sim">
+            <span class="demo-sim__label"><span data-icon="info" data-icon-class="icon--sm"></span>Mô phỏng (chỉ có trong demo)</span>
+            <label class="choice"><input type="checkbox" id="sim-logout">Chưa đăng nhập</label>
+            <label class="choice"><input type="checkbox" id="sim-stream">Lỗi stream ở câu trả lời tiếp theo</label>
+            <button type="button" class="btn btn--sm btn--outline" id="sim-drift">Đổi ngày Event thêm 1 ngày</button>
+          </div>
+        </aside>
+
+        <section class="card" id="panel" aria-live="polite"></section>
+      </div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="sparkles"></span></div>
+        <p class="state-block__title">Chưa có session AI nào cho Event này</p>
+        <p class="state-block__text">Mở một session để AI gợi ý ý tưởng và dựng Proposal cho Event. Bài chỉ được lưu khi bạn bấm Lưu.</p>
+        <button type="button" class="btn" data-new-session><span data-icon="plus"></span>Bắt đầu session</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+      var LEADS = ['orgowner', 'admin', 'coordinator'];
+      var sim = { loggedOut: false, streamError: false };
+      var view = { mode: 'session', sessionId: null, draft: null };   // draft = { proposalId|null, title, body, sessionId }
+      var stream = null;   // { timer, msg }
+      var autoEmpty = false, lastEventId = null;
+
+      // Sessions belong to one account inside one Event (page-local mock data).
+      var sessions = [
+        { id: 'ss-01', eventId: 'ev-01', ownerId: 'p07', title: 'Ý tưởng đêm nhạc 800 khách', at: '2026-11-02T21:30', messages: [
+          { from: 'user', text: 'Gợi ý chương trình cho đêm nhạc acoustic gây quỹ học bổng, khoảng 800 khách.' },
+          { from: 'ai', text: '## Gợi ý chương trình\n- 18:30 đón khách, góc chụp ảnh và quầy quyên góp\n- 19:00 mở màn bằng tiết mục của Ban Văn nghệ\n- 19:30 ba tiết mục khách mời, xen kể chuyện người nhận học bổng\n- 21:30 bế mạc, công bố số tiền gây quỹ\n\nBạn muốn mình dựng thành Proposal không?' },
+          { from: 'user', text: 'Dựng thành Proposal giúp mình.' },
+          { from: 'ai', text: 'Mình đã dựng bản Proposal theo chương trình trên. Bạn sửa tay trong editor rồi bấm Lưu.' }
+        ] },
+        { id: 'ss-02', eventId: 'ev-01', ownerId: 'p03', title: 'Phương án mưa cho sân trung tâm', at: '2026-12-05T10:00', messages: [
+          { from: 'user', text: 'Nếu mưa thì đêm nhạc ở sân trung tâm xử lý thế nào?' },
+          { from: 'ai', text: '## Phương án mưa\n- Chốt mốc quyết định lúc 15:00 cùng ngày theo dự báo\n- Phương án B: dời vào Nhà thi đấu đa năng, giảm còn khoảng 600 chỗ\n- Chuẩn bị bạt che khu âm thanh, lối đi chống trơn\n- Thông báo khách qua landing và kênh của Đoàn trường trước 16:00' }
+        ] },
+        { id: 'ss-03', eventId: 'ev-01', ownerId: 'p09', title: 'Ý tưởng truyền thông', at: '2026-12-03T19:10', messages: [
+          { from: 'user', text: 'Gợi ý vài ý tưởng truyền thông trước đêm nhạc.' },
+          { from: 'ai', text: '- Chuỗi bài giới thiệu khách mời, mỗi ngày một người\n- Video 15 giây hậu trường tổng duyệt\n- Đếm ngược 7 ngày trên fanpage Đoàn trường' }
+        ] },
+        { id: 'ss-04', eventId: 'ev-02', ownerId: 'p08', title: 'Sắp xếp khu gian hàng', at: '2026-11-20T09:00', messages: [
+          { from: 'user', text: 'Chia khu gian hàng cho 40 doanh nghiệp thế nào cho dễ đi?' },
+          { from: 'ai', text: '- Chia ba khu theo lĩnh vực: phần mềm, phần cứng, dịch vụ\n- Lối đi chính rộng tối thiểu 3 m\n- Khu phỏng vấn nhanh tách riêng, có vách ngăn' }
+        ] }
+      ];
+      // Event values at the last save of each Proposal (date, headcount on the granted request, allocation).
+      var SNAPSHOTS = { 'ap-01': { start: '2026-12-18T18:30', headcount: 800, allocation: 40000000 } };
+      var PROPOSAL_BODIES = {
+        'ap-01': '# Kế hoạch đêm nhạc 800 khách\n\n## Tổng quan\n- Thời gian: 18/12/2026, 18:30 – 22:00\n- Địa điểm: Sân trung tâm\n- Sĩ số dự kiến: 800 người\n\n## Mục tiêu\n- Gây quỹ học bổng cho sinh viên khó khăn\n- Giới thiệu Ban Văn nghệ và khách mời\n\n## Chương trình\n1. 18:30 đón khách, quầy quyên góp\n2. 19:00 mở màn\n3. 19:30 ba tiết mục khách mời\n4. 21:30 bế mạc, công bố số tiền gây quỹ\n\n## Nhân sự\n- 30 tình nguyện viên chia 4 khu\n- Bảo vệ trường phối hợp cổng ra vào\n\n## Ngân sách\n- Chi trong hạn mức đã cấp của Event, chi tiết ở tab Ngân sách.'
+      };
+      D.aiProposals.forEach(function (p) {
+        if (!p.snapshot) p.snapshot = SNAPSHOTS[p.id] || null;
+        if (!p.body) p.body = PROPOSAL_BODIES[p.id] || '# ' + p.title;
+        if (!p.sessionId) p.sessionId = p.id === 'ap-01' ? 'ss-01' : null;
+      });
+
+      // ---------------- Helpers ----------------
+      function pad(n) { return (n < 10 ? '0' : '') + n; }
+      function nowIso() { var d = new Date(); return D.TODAY + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+      function ev() { return UI.event; }
+      function role() { return document.body.dataset.role; }
+      function canUse() { return LEADS.indexOf(role()) !== -1 || !!D.eventMember(ev().id, D.currentUser().id); }
+      function currentValues(e) { return { start: e.start, headcount: D.request(e.requestId).headcount, allocation: e.allocation }; }
+      function mySessions() { var uid = D.currentUser().id; return sessions.filter(function (s) { return s.eventId === ev().id && s.ownerId === uid; }); }
+      function eventProposals() { return D.aiProposals.filter(function (p) { return p.eventId === ev().id; }); }
+      function session(id) { return D.byId(sessions, id); }
+
+      // Changes since the last save; money values only for Finance-capable viewers.
+      function driftOf(p) {
+        if (!p.snapshot) return [];
+        var cur = currentValues(ev()), s = p.snapshot, out = [], money = D.canSeeEventMoney(ev().id);
+        if (s.start.slice(0, 10) !== cur.start.slice(0, 10)) out.push('Ngày diễn ra ' + D.fmtDate(s.start) + ' → ' + D.fmtDate(cur.start));
+        if (s.headcount !== cur.headcount) out.push('Sĩ số trên yêu cầu đã cấp ' + s.headcount + ' → ' + cur.headcount + ' người');
+        if (s.allocation !== cur.allocation) out.push(money ? 'Hạn mức ' + D.fmtMoney(s.allocation) + ' → ' + D.fmtMoney(cur.allocation) : 'Hạn mức đã đổi');
+        return out;
+      }
+      function isDrifted(p) { return driftOf(p).length > 0 && !(p.keptAt && JSON.stringify(p.keptValues) === JSON.stringify(currentValues(ev()))); }
+
+      // Minimal Markdown: headings, bullet and numbered lists, paragraphs, **bold**.
+      function md(src) {
+        var out = [], list = null;
+        function close() { if (list) { out.push('</' + list + '>'); list = null; } }
+        function inline(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>'); }
+        String(src || '').split('\n').forEach(function (line) {
+          var m;
+          if ((m = line.match(/^(#{1,3})\s+(.*)$/))) { close(); out.push('<h' + m[1].length + '>' + inline(m[2]) + '</h' + m[1].length + '>'); }
+          else if ((m = line.match(/^\s*[-*]\s+(.*)$/))) { if (list !== 'ul') { close(); out.push('<ul>'); list = 'ul'; } out.push('<li>' + inline(m[1]) + '</li>'); }
+          else if ((m = line.match(/^\s*\d+\.\s+(.*)$/))) { if (list !== 'ol') { close(); out.push('<ol>'); list = 'ol'; } out.push('<li>' + inline(m[1]) + '</li>'); }
+          else if (!line.trim()) close();
+          else { close(); out.push('<p>' + inline(line) + '</p>'); }
+        });
+        close();
+        return out.join('');
+      }
+
+      // Scripted replies built from the Event; never include money figures in AI text.
+      function proposalMarkdown(e) {
+        var rq = D.request(e.requestId);
+        return '# Proposal: ' + e.name + '\n\n## Tổng quan\n- Thời gian: ' + D.fmtRange(e.start, e.end) + '\n- Địa điểm: ' + e.venue + '\n- Sĩ số dự kiến: ' + rq.headcount + ' người\n- Đơn vị: ' + D.unit(e.unitId).name +
+          '\n\n## Mục tiêu\n- ' + rq.purpose + '\n\n## Chương trình\n1. Đón khách và check-in\n2. Phần chính của sự kiện\n3. Tổng kết, cảm ơn nhà tài trợ\n\n## Nhân sự và phân công\n- Ban tổ chức chia theo khu: hậu cần, truyền thông, an ninh\n- Tình nguyện viên có trưởng nhóm theo ca\n\n## Rủi ro và phương án dự phòng\n- Thời tiết: chốt phương án B trước ngày diễn ra\n- Đông người: phân luồng cổng ra vào\n\n## Ngân sách\n- Chi trong hạn mức đã cấp của Event, chi tiết ở tab Ngân sách.';
+      }
+      function reply(text, e) {
+        var t = UI.norm(text), rq = D.request(e.requestId);
+        if (/ngan sach|chi phi|han muc|tien/.test(t)) {
+          return '## Gợi ý phân bổ\n- Âm thanh, ánh sáng, sân khấu: phần lớn nhất\n- Truyền thông và in ấn\n- Hậu cần, nước uống cho tình nguyện viên\n- Dự phòng cho phát sinh\n\n' +
+            (D.canSeeEventMoney(e.id) ? 'Số liệu cụ thể bạn xem ở tab Ngân sách; mình chỉ gợi ý cơ cấu, không ghi expense.' : 'Bạn không có quyền Finance trong Event này nên mình không đưa số tiền.') +
+            '\n\nGợi ý chỉ để tham khảo, không thay tư vấn tài chính.';
+        }
+        if (/mua|thoi tiet/.test(t)) return '## Phương án mưa\n- Chốt mốc quyết định trước giờ diễn ra 3 tiếng\n- Xác định địa điểm dự phòng trong trường\n- Che chắn thiết bị âm thanh, lối đi chống trơn\n- Báo khách qua landing và kênh của đơn vị';
+        if (/proposal|ke hoach|de xuat/.test(t)) return proposalMarkdown(e);
+        return '## Ý tưởng cho ' + e.name + '\n- Một điểm nhấn mở màn gắn với mục đích: ' + rq.purpose.toLowerCase() + '\n- Góc check-in để khách chia sẻ ảnh\n- Khảo sát nhanh cuối chương trình\n- Kênh trao đổi riêng cho ' + Math.max(10, Math.round(rq.headcount / 30)) + ' tình nguyện viên\n\nMuốn mình dựng thành Proposal, hãy nhắn "dựng Proposal".';
+      }
+
+      // ---------------- Render ----------------
+      function renderHead() {
+        var e = ev();
+        $('#subtitle').textContent = e.code + ' · AI gợi ý, bạn quyết định. Bài chỉ lưu khi bạn bấm Lưu.';
+        $('#head-actions').innerHTML = canUse() ? '<button type="button" class="btn" id="btn-new" data-new-session><span data-icon="plus"></span>Session mới</button>' : '';
+        var b = $('#btn-new');
+        if (b) UI.setDisabled(b, sim.loggedOut ? 'Bạn chưa đăng nhập. Đăng nhập lại để mở session.' : null);
+      }
+      function renderBanners() {
+        var out = [];
+        if (sim.loggedOut) out.push('<div class="alert alert--warning" role="status"><span data-icon="lock"></span><div><p class="alert__title">Bạn chưa đăng nhập</p><p>Không tải được session và Proposal đã lưu, cũng không lưu được bài mới. Nội dung đang gõ vẫn ở trên màn.</p></div><div class="alert__actions"><button type="button" class="btn btn--sm btn--outline" id="btn-login">Đăng nhập lại</button></div></div>');
+        if (!canUse()) out.push('<div class="alert alert--info"><span data-icon="info"></span><span>AI Ideate dành cho thành viên Event, Coordinator và Workspace Admin. Bạn chỉ xem được Proposal đã lưu.</span></div>');
+        if (!sim.loggedOut) eventProposals().filter(isDrifted).forEach(function (p) {
+          out.push('<div class="alert alert--warning" role="status"><span data-icon="alert-triangle"></span><div><p class="alert__title">Event đã đổi sau lần lưu Proposal "' + esc(p.title) + '"</p><p>' + driftOf(p).map(esc).join(' · ') + '. Lưu lần cuối ' + D.fmtDateTime(p.savedAt) + '. Bài không tự cập nhật.</p></div>' +
+            (canUse() ? '<div class="alert__actions"><button type="button" class="btn btn--sm btn--outline" data-keep="' + p.id + '">Giữ nguyên</button><button type="button" class="btn btn--sm" data-open-proposal="' + p.id + '"><span data-icon="pencil"></span>Mở editor</button></div>' : '') + '</div>');
+        });
+        $('#banners').innerHTML = out.join('');
+      }
+      function renderLists() {
+        var mine = mySessions(), props = eventProposals();
+        var ss = $('#sessions'), pp = $('#proposals');
+        $('#ss-h').closest('section').hidden = !canUse();
+        if (sim.loggedOut) {
+          ss.innerHTML = pp.innerHTML = '<li class="empty-inline"><span class="lock-text"><span data-icon="lock"></span>Đăng nhập để tải</span></li>';
+          $('#ss-count').textContent = $('#pp-count').textContent = '';
+          return;
+        }
+        $('#ss-count').textContent = mine.length ? mine.length + ' session' : '';
+        ss.innerHTML = mine.length ? mine.slice().sort(function (a, b) { return a.at < b.at ? 1 : -1; }).map(function (s) {
+          var on = view.mode === 'session' && view.sessionId === s.id;
+          return '<li><button type="button" class="list__item' + (on ? ' is-active' : '') + '" data-session="' + s.id + '"' + (on ? ' aria-current="true"' : '') + '><span data-icon="message"></span><span class="list__main"><span class="list__title" style="display:block">' + esc(s.title) + '</span><span class="list__meta">' + D.fmtDateTime(s.at) + ' · ' + s.messages.length + ' tin</span></span></button></li>';
+        }).join('') : '<li class="empty-inline">Bạn chưa có session nào trong Event này.</li>';
+        $('#pp-count').textContent = props.length ? props.length + ' bài' : '';
+        pp.innerHTML = props.length ? props.map(function (p) {
+          var on = view.mode === 'editor' && view.draft && view.draft.proposalId === p.id;
+          return '<li><button type="button" class="list__item' + (on ? ' is-active' : '') + '" data-open-proposal="' + p.id + '"><span data-icon="file-text"></span><span class="list__main"><span class="list__title" style="display:block">' + esc(p.title) + '</span><span class="list__meta">' + esc(D.person(p.savedBy).name) + ' · ' + D.fmtDateTime(p.savedAt) + '</span>' +
+            (isDrifted(p) ? '<span style="display:block;margin-top:4px"><span class="badge badge--warning badge--sm">Lệch dữ liệu Event</span></span>' : '') + '</span></button></li>';
+        }).join('') : '<li class="empty-inline">Chưa có Proposal nào được lưu cho Event này.</li>';
+      }
+
+      function msgHtml(m, i) {
+        if (m.from === 'user') return '<div class="msg msg--user">' + esc(m.text) + '</div>';
+        var actions = '';
+        if (m.error) {
+          actions = '<div class="alert alert--danger" role="alert" style="margin-top:10px"><span data-icon="wifi-off"></span><div><p class="alert__title">Câu trả lời bị gián đoạn</p><p>Lỗi tạm thời khi AI đang viết. Nội dung trên chưa hoàn tất và chưa được lưu.</p></div><div class="alert__actions"><button type="button" class="btn btn--sm btn--outline" data-retry-msg="' + i + '"><span data-icon="refresh"></span>Thử lại</button></div></div>';
+        } else if (!m.streaming && canUse()) {
+          actions = '<div class="msg__actions"><button type="button" class="btn btn--sm btn--outline" data-to-editor="' + i + '"><span data-icon="file-text"></span>Đưa vào editor Proposal</button></div>';
+        }
+        return '<div class="msg msg--ai' + (m.streaming ? ' is-streaming' : '') + '"><div class="msg__meta"><span data-icon="sparkles" data-icon-class="icon--sm"></span>AI Ideate' +
+          (m.streaming ? '<span class="badge badge--info badge--sm">Đang viết</span>' : '') + '</div><div class="md">' + md(m.text) + '</div>' + actions + '</div>';
+      }
+      function renderSession() {
+        var s = session(view.sessionId), p = $('#panel');
+        if (sim.loggedOut) { p.innerHTML = '<div class="empty-inline"><span class="lock-text"><span data-icon="lock"></span>Đăng nhập để tải lịch sử hội thoại.</span></div>'; return; }
+        if (!s) {
+          p.innerHTML = '<div class="empty-inline">' + (canUse() ? 'Chọn một session bên trái hoặc mở session mới.' : 'Chọn một Proposal đã lưu để xem.') + '</div>';
+          return;
+        }
+        var busy = !!stream;
+        p.innerHTML = '<div class="card__head"><div style="min-width:0"><h2 class="card__title"><span data-icon="message"></span>' + esc(s.title) + '</h2><p class="card__subtitle">Mở lúc ' + D.fmtDateTime(s.at) + ' · AI trả lời theo ngôn ngữ bạn dùng</p></div>' +
+          '<button type="button" class="btn btn--sm btn--danger-outline" id="btn-del-session"><span data-icon="trash"></span>Xóa session</button></div>' +
+          '<div class="chat" id="chat">' + (s.messages.length ? s.messages.map(msgHtml).join('') : '<div class="empty-inline">Hỏi AI về ý tưởng, chương trình, phương án mưa hoặc nhắn "dựng Proposal".</div>') + '</div>' +
+          '<div class="composer"><div class="field"><label class="label" for="ask">Nhắn cho AI</label><textarea class="textarea" id="ask" placeholder="Ví dụ: Gợi ý phương án mưa cho ' + esc(ev().venue) + '"></textarea>' +
+          '<p class="hint">Gợi ý của AI chỉ để tham khảo, không thay tư vấn pháp lý, tài chính hoặc thuế.</p></div>' +
+          '<div class="stack stack--sm" style="padding-bottom:24px">' + (busy ? '<button type="button" class="btn btn--outline" id="btn-stop"><span data-icon="x"></span>Dừng</button>' : '<button type="button" class="btn" id="btn-send"><span data-icon="send"></span>Gửi</button>') + '</div></div>';
+        var send = $('#btn-send');
+        if (send) UI.setDisabled(send, sim.loggedOut ? 'Bạn chưa đăng nhập.' : null);
+        $('#ask').disabled = sim.loggedOut;
+        UI.setDisabled($('#btn-del-session'), busy ? 'AI đang trả lời. Dừng trước khi xóa.' : (sim.loggedOut ? 'Bạn chưa đăng nhập.' : null));
+        var chat = $('#chat'); chat.scrollTop = chat.scrollHeight;
+      }
+      function renderEditor() {
+        var d = view.draft, p = $('#panel'), saved = d.proposalId && D.byId(D.aiProposals, d.proposalId);
+        var readOnly = !canUse(), drift = saved ? driftOf(saved) : [];
+        var dirty = !saved || saved.body !== d.body || saved.title !== d.title;
+        p.innerHTML = '<div class="card__head"><div style="min-width:0"><h2 class="card__title"><span data-icon="file-text"></span>' + (saved ? 'Proposal' : 'Proposal mới') + '</h2>' +
+          '<p class="card__subtitle">' + (saved ? 'Lưu bởi ' + esc(D.person(saved.savedBy).name) + ' · ' + D.fmtDateTime(saved.savedAt) : 'Chưa lưu') + (d.sessionId ? ' · Từ session "' + esc((session(d.sessionId) || { title: 'đã xóa' }).title) + '"' : (saved && saved.sessionId ? ' · Session gốc đã xóa' : '')) + '</p></div>' +
+          (dirty && !readOnly ? '<span class="badge badge--pending" id="dirty">Chưa lưu thay đổi</span>' : '') + '</div>' +
+          (drift.length ? '<div class="alert alert--warning" style="margin-bottom:14px"><span data-icon="alert-triangle"></span><div><p class="alert__title">Event đã đổi sau lần lưu gần nhất</p><p>' + drift.map(esc).join(' · ') + '. Sửa tay các phần liên quan rồi lưu. AI không tự sửa bài.</p></div></div>' : '') +
+          '<div class="stack">' +
+          '<div class="field" id="f-title"><label class="label" for="p-title">Tiêu đề<span class="req" aria-hidden="true">*</span></label><input class="input" id="p-title" value="' + esc(d.title) + '"' + (readOnly ? ' readonly' : '') + ' aria-describedby="p-title-e"><p class="error-text" id="p-title-e" role="alert" hidden><span data-icon="alert-triangle"></span>Nhập tiêu đề Proposal.</p></div>' +
+          '<div class="editor-grid"><div class="field" id="f-body"><label class="label" for="p-body">Nội dung Markdown</label><textarea class="textarea" id="p-body"' + (readOnly ? ' readonly' : '') + ' aria-describedby="p-body-e">' + esc(d.body) + '</textarea><p class="error-text" id="p-body-e" role="alert" hidden><span data-icon="alert-triangle"></span>Proposal chưa có nội dung.</p></div>' +
+          '<div class="field"><span class="label" id="pv-l">Xem trước</span><div class="md-preview md" id="preview" aria-labelledby="pv-l">' + md(d.body) + '</div></div></div>' +
+          '<div class="row row--between row--wrap"><p class="hint" style="margin:0">Lưu gắn với ' + esc(ev().code) + ' và tài khoản ' + esc(D.currentUser().name) + '.</p>' +
+          '<div class="row"><button type="button" class="btn btn--outline" id="btn-close-editor">Đóng</button>' + (readOnly ? '' : '<button type="button" class="btn" id="btn-save"><span data-icon="check"></span>Lưu Proposal</button>') + '</div></div>' +
+          (readOnly ? '' : '<p class="hint" id="save-hint" style="text-align:right;margin:0"' + (sim.loggedOut ? '' : ' hidden') + '>Bạn chưa đăng nhập nên chưa lưu được. Nội dung đang gõ vẫn giữ trên màn.</p>') + '</div>';
+        var save = $('#btn-save');
+        if (save) UI.setDisabled(save, sim.loggedOut ? 'Bạn chưa đăng nhập. Đăng nhập lại để lưu.' : null);
+      }
+      function renderPanel() { if (view.mode === 'editor' && view.draft) renderEditor(); else renderSession(); UI.refresh($('#panel')); }
+      function renderAll() {
+        renderHead(); renderBanners(); renderLists(); renderPanel(); UI.refresh();
+      }
+
+      UI.render(function () {
+        var e = ev();
+        if (e.id !== lastEventId) { lastEventId = e.id; stopStream(); view = { mode: 'session', sessionId: null, draft: null }; }
+        var mine = mySessions();
+        if (view.mode === 'session' && !session(view.sessionId)) view.sessionId = mine.length ? mine[0].id : null;
+        if (view.mode === 'session' && view.sessionId && session(view.sessionId).ownerId !== D.currentUser().id) view.sessionId = mine.length ? mine[0].id : null;
+        if (!canUse() && view.mode === 'session') { var first = eventProposals()[0]; if (first) openProposal(first.id, true); }
+        renderAll();
+        var empty = canUse() && !mine.length && !eventProposals().length;
+        if (empty && UI.getState() === 'data') { autoEmpty = true; UI.setState('empty'); }
+        else if (!empty && autoEmpty && UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+      });
+
+      // ---------------- Streaming (scripted) ----------------
+      function stopStream(markStopped) {
+        if (!stream) return;
+        clearInterval(stream.timer);
+        stream.msg.streaming = false;
+        if (markStopped) stream.msg.text += '\n\n(Đã dừng)';
+        stream = null;
+      }
+      function startStream(s, full) {
+        var msg = { from: 'ai', text: '', streaming: true };
+        s.messages.push(msg);
+        var failAt = sim.streamError ? Math.floor(full.length * 0.45) : -1, pos = 0;
+        if (sim.streamError) { sim.streamError = false; $('#sim-stream').checked = false; }   // one-shot error
+        stream = { msg: msg, timer: setInterval(function () {
+          pos = Math.min(full.length, pos + 6);
+          msg.text = full.slice(0, pos);
+          if (failAt >= 0 && pos >= failAt) { stopStream(); msg.error = true; msg.full = full; renderPanel(); return; }
+          if (pos >= full.length) { stopStream(); renderPanel(); renderLists(); UI.refresh(); return; }
+          var bubble = $('#chat .msg--ai:last-child .md');
+          if (bubble) { bubble.innerHTML = md(msg.text); $('#chat').scrollTop = $('#chat').scrollHeight; } else renderPanel();
+        }, 35) };
+        renderPanel();
+      }
+      function send() {
+        var s = session(view.sessionId), box = $('#ask'), text = box.value.trim();
+        if (!text || stream) { box.focus(); return; }
+        if (!s.messages.length) s.title = text.length > 48 ? text.slice(0, 45) + '…' : text;
+        s.messages.push({ from: 'user', text: text });
+        s.at = nowIso();
+        renderLists();
+        startStream(s, reply(text, ev()));
+      }
+
+      // ---------------- Actions ----------------
+      function newSession() {
+        var s = { id: 'ss-' + Date.now(), eventId: ev().id, ownerId: D.currentUser().id, title: 'Session mới ' + D.fmtDate(D.TODAY), at: nowIso(), messages: [] };
+        sessions.push(s);
+        stopStream();
+        view = { mode: 'session', sessionId: s.id, draft: null };
+        if (UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+        renderAll();
+        setTimeout(function () { var a = $('#ask'); if (a) a.focus(); }, 30);
+      }
+      function deleteSession() {
+        var s = session(view.sessionId), kept = D.aiProposals.filter(function (p) { return p.sessionId === s.id; }).length;
+        UI.confirm({ title: 'Xóa session "' + s.title + '"?', danger: true, confirmText: 'Xóa session', cancelText: 'Giữ session',
+          body: 'Lịch sử hội thoại của session này bị xóa và không khôi phục được. ' + (kept ? '<strong>' + kept + ' Proposal đã lưu</strong> từ session này vẫn giữ nguyên.' : 'Proposal đã lưu không bị ảnh hưởng.') })
+          .then(function (res) {
+            if (!res.ok) return;
+            sessions.splice(sessions.indexOf(s), 1);
+            var mine = mySessions();
+            view.sessionId = mine.length ? mine[0].id : null;
+            renderAll();
+            UI.toast('Đã xóa session.' + (kept ? ' Proposal đã lưu vẫn còn.' : ''), 'info');
+          });
+      }
+      function openProposal(id, silent) {
+        var p = D.byId(D.aiProposals, id);
+        stopStream();
+        view = { mode: 'editor', sessionId: view.sessionId, draft: { proposalId: p.id, title: p.title, body: p.body, sessionId: session(p.sessionId) ? p.sessionId : null } };
+        if (!silent) renderAll();
+      }
+      function toEditor(i) {
+        var s = session(view.sessionId), m = s.messages[i];
+        var body = /^# /.test(m.text) ? m.text : proposalMarkdown(ev()) + '\n\n## Ghi chú từ session\n' + m.text.replace(/^#+\s*/gm, '');
+        view = { mode: 'editor', sessionId: s.id, draft: { proposalId: null, title: 'Proposal ' + ev().name, body: body, sessionId: s.id } };
+        renderAll();
+      }
+      function saveProposal(btn) {
+        var d = view.draft, title = $('#p-title').value.trim(), body = $('#p-body').value.trim();
+        $('#f-title').classList.toggle('has-error', !title); $('#p-title').setAttribute('aria-invalid', String(!title)); $('#p-title-e').hidden = !!title;
+        $('#f-body').classList.toggle('has-error', !body); $('#p-body').setAttribute('aria-invalid', String(!body)); $('#p-body-e').hidden = !!body;
+        if (!title || !body) { (title ? $('#p-body') : $('#p-title')).focus(); return; }
+        UI.setLoading(btn, true);
+        setTimeout(function () {
+          UI.setLoading(btn, false);
+          var at = nowIso(), uid = D.currentUser().id, p = d.proposalId && D.byId(D.aiProposals, d.proposalId);
+          if (!p) { p = { id: 'ap-' + Date.now(), eventId: ev().id, sessionId: d.sessionId }; D.aiProposals.push(p); }
+          p.title = title; p.body = body; p.savedBy = uid; p.savedAt = at; p.snapshot = currentValues(ev()); p.drift = false; delete p.keptAt; delete p.keptValues;
+          d.proposalId = p.id; d.title = title; d.body = body;
+          renderAll();
+          UI.toast('Đã lưu Proposal vào ' + ev().code + '.', 'success');
+        }, 600);
+      }
+      function keep(id) {
+        var p = D.byId(D.aiProposals, id);
+        p.keptAt = nowIso(); p.keptValues = currentValues(ev());
+        renderAll();
+        UI.toast('Giữ nguyên bài. Cảnh báo hiện lại nếu Event đổi tiếp.', 'info');
+      }
+
+      // ---------------- Events ----------------
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-new-session], [data-session], [data-open-proposal], [data-keep], [data-to-editor], [data-retry-msg], #btn-send, #btn-stop, #btn-del-session, #btn-save, #btn-close-editor, #btn-login, #sim-drift');
+        if (!t || t.disabled) return;
+        if (t.hasAttribute('data-new-session')) newSession();
+        else if (t.dataset.session) { stopStream(); view = { mode: 'session', sessionId: t.dataset.session, draft: null }; renderAll(); }
+        else if (t.dataset.openProposal) openProposal(t.dataset.openProposal);
+        else if (t.dataset.keep) keep(t.dataset.keep);
+        else if (t.dataset.toEditor) toEditor(+t.dataset.toEditor);
+        else if (t.dataset.retryMsg) {
+          var s = session(view.sessionId), m = s.messages[+t.dataset.retryMsg];
+          s.messages.splice(s.messages.indexOf(m), 1);
+          startStream(s, m.full);
+        }
+        else if (t.id === 'btn-send') send();
+        else if (t.id === 'btn-stop') { stopStream(true); renderPanel(); }
+        else if (t.id === 'btn-del-session') deleteSession();
+        else if (t.id === 'btn-save') saveProposal(t);
+        else if (t.id === 'btn-close-editor') { view = { mode: 'session', sessionId: view.sessionId || (mySessions()[0] || {}).id, draft: null }; renderAll(); }
+        else if (t.id === 'btn-login') { sim.loggedOut = false; $('#sim-logout').checked = false; renderAll(); UI.toast('Đã đăng nhập lại. Session và Proposal đã tải.', 'success'); }
+        else if (t.id === 'sim-drift') {
+          var x = ev(), shift = function (iso) { var d = new Date(iso.slice(0, 10) + 'T00:00:00'); d.setDate(d.getDate() + 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + iso.slice(10); };
+          x.start = shift(x.start); x.end = shift(x.end);
+          UI.renderChrome(); renderAll();
+          UI.toast('Coordinator vừa đổi ngày Event sang ' + D.fmtDate(x.start) + '.', 'info');
+        }
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.target.id === 'ask' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!stream && !sim.loggedOut) send(); }
+      });
+      document.addEventListener('input', function (e) {
+        if (!view.draft) return;
+        if (e.target.id === 'p-body') { view.draft.body = e.target.value; $('#preview').innerHTML = md(e.target.value); }
+        if (e.target.id === 'p-title') view.draft.title = e.target.value;
+        if (e.target.id === 'p-body' || e.target.id === 'p-title') {
+          var saved = view.draft.proposalId && D.byId(D.aiProposals, view.draft.proposalId), dirty = !saved || saved.body !== view.draft.body || saved.title !== view.draft.title;
+          var badge = $('#dirty');
+          if (dirty && !badge) $('#panel .card__head').insertAdjacentHTML('beforeend', '<span class="badge badge--pending" id="dirty">Chưa lưu thay đổi</span>');
+          else if (!dirty && badge) badge.remove();
+        }
+      });
+      document.addEventListener('change', function (e) {
+        if (e.target.id === 'sim-logout') {
+          sim.loggedOut = e.target.checked;
+          var draftText = view.draft && $('#p-body') ? $('#p-body').value : null;
+          renderAll();
+          if (draftText !== null && $('#p-body')) $('#p-body').value = draftText;
+        } else if (e.target.id === 'sim-stream') sim.streamError = e.target.checked;
+      });
+    })();
+  </script>
+</body>
+</html>

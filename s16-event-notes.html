@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ghi chú · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .notes-layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 20px; align-items: start; }
+    .note-item { align-items: flex-start; }
+    .note-item.is-selected { background: var(--color-box-app); box-shadow: inset 3px 0 0 var(--color-brand-green-app); }
+    .note-item .list__title { white-space: normal; }
+    .note-body { white-space: pre-wrap; font-size: 14px; line-height: 1.65; margin: 0; }
+    .note-editor .textarea { min-height: 260px; }
+  </style>
+</head>
+<body data-screen="s16" data-event="ev-01">
+
+  <div class="page" data-state-root data-skeleton="cards">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="note"></span>
+        <div>
+          <h2 class="page-title">Ghi chú</h2>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+      <div class="page-header__actions">
+        <button type="button" class="btn" id="btn-new"><span data-icon="plus"></span>Tạo ghi chú</button>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack">
+      <div class="alert"><span data-icon="lock"></span><span>Ghi chú luôn nội bộ: chỉ thành viên Event đọc được, không chia sẻ cho khách. Chỉ tác giả sửa được ghi chú của mình.</span></div>
+      <div class="notes-layout">
+        <section class="card card--flat stack stack--sm" aria-labelledby="list-h">
+          <h3 class="sr-only" id="list-h">Danh sách ghi chú</h3>
+          <label class="search search--block"><span class="sr-only">Tìm ghi chú</span><span data-icon="search"></span><input type="search" id="q" placeholder="Tìm theo tiêu đề hoặc nội dung"></label>
+          <ul class="list" id="list"></ul>
+        </section>
+        <section class="card card--flat" id="panel" aria-live="polite"></section>
+      </div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="note"></span></div>
+        <p class="state-block__title">Chưa có ghi chú trong Event</p>
+        <p class="state-block__text">Ghi lại biên bản họp, liên hệ, bài học cho ban tổ chức. Ghi chú chỉ thành viên Event đọc được.</p>
+        <button type="button" class="btn" id="btn-new-empty"><span data-icon="plus"></span>Tạo ghi chú</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+      var ev = null, me = null, selectedId = null, mode = 'read', autoEmpty = false;
+
+      function nowIso() { var d = new Date(); return D.TODAY + 'T' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+      function evNotes() {
+        return D.notes.filter(function (n) { return n.eventId === ev.id; })
+          .sort(function (a, b) { return (b.updatedAt || b.at) > (a.updatedAt || a.at) ? 1 : -1; });
+      }
+
+      function renderList() {
+        var q = UI.norm($('#q').value), list = evNotes();
+        var shown = list.filter(function (n) { return !q || UI.norm(n.title + ' ' + n.body).indexOf(q) !== -1; });
+        $('#subtitle').textContent = list.length + ' ghi chú · ' + list.filter(function (n) { return n.by === me.id; }).length + ' của bạn';
+        $('#list').innerHTML = shown.length ? shown.map(function (n) {
+          return '<li><button type="button" class="list__item note-item' + (n.id === selectedId ? ' is-selected' : '') + '" data-note="' + n.id + '"' + (n.id === selectedId ? ' aria-current="true"' : '') + '>' +
+            D.avatar(n.by, 'sm') + '<span class="list__main"><span class="list__title" style="display:block">' + esc(n.title) + '</span>' +
+            '<span class="list__meta" style="display:block">' + esc(D.person(n.by).name) + (n.by === me.id ? ' (bạn)' : '') + ' · ' + D.fmtDate(n.updatedAt || n.at) + '</span></span></button></li>';
+        }).join('') : '<li class="empty-inline">Không có ghi chú khớp từ khóa.</li>';
+      }
+
+      function renderPanel() {
+        var n = selectedId && D.byId(D.notes, selectedId);
+        if (mode === 'edit' || mode === 'new') {
+          var isNew = mode === 'new';
+          $('#panel').innerHTML = '<form class="form note-editor" id="editor" novalidate>' +
+            '<div class="row row--between"><h3 class="card__title">' + (isNew ? 'Ghi chú mới' : 'Sửa ghi chú') + '</h3><span class="badge badge--neutral">Nội bộ</span></div>' +
+            '<div class="field" id="f-title"><label class="label" for="n-title">Tiêu đề<span class="req" aria-hidden="true">*</span></label><input class="input" id="n-title" value="' + (isNew ? '' : esc(n.title)) + '" placeholder="Ví dụ: Ghi chú họp ban tổ chức 08/12" aria-describedby="n-title-e"><p class="error-text" id="n-title-e" role="alert" hidden><span data-icon="alert-triangle"></span>Nhập tiêu đề cho ghi chú.</p></div>' +
+            '<div class="field"><label class="label" for="n-body">Nội dung</label><textarea class="textarea" id="n-body" placeholder="Nội dung ghi chú">' + (isNew ? '' : esc(n.body)) + '</textarea></div>' +
+            '<div class="form-actions"><button type="button" class="btn btn--outline" id="n-cancel">Hủy</button><button type="submit" class="btn" id="n-save">' + (isNew ? 'Tạo ghi chú' : 'Lưu') + '</button></div></form>';
+          UI.refresh($('#panel'));
+          $('#n-title').focus();
+          return;
+        }
+        if (!n) { $('#panel').innerHTML = '<p class="empty-inline">Chọn một ghi chú để đọc.</p>'; return; }
+        var mine = n.by === me.id;
+        $('#panel').innerHTML = '<article class="stack">' +
+          '<div class="row row--between" style="align-items:flex-start"><div style="min-width:0"><h3 class="section-title">' + esc(n.title) + '</h3>' +
+          '<div class="row row--wrap text-sm muted" style="gap:8px;margin-top:6px">' + D.personChip(n.by) + '<span>Tạo ' + D.fmtDateTime(n.at) + '</span>' + (n.updatedAt ? '<span>· Sửa ' + D.fmtDateTime(n.updatedAt) + '</span>' : '') + '</div></div>' +
+          '<div class="row" style="gap:8px"><span class="badge badge--neutral">Nội bộ</span>' + (mine ? '<button type="button" class="btn btn--outline btn--sm" id="n-edit"><span data-icon="pencil"></span>Sửa</button>' : '') + '</div></div>' +
+          '<div class="divider"></div>' +
+          (n.body ? '<p class="note-body">' + esc(n.body) + '</p>' : '<p class="muted text-sm">Ghi chú chưa có nội dung.</p>') +
+          (mine ? '' : '<p class="hint">Chỉ ' + esc(D.person(n.by).name) + ' (tác giả) sửa được ghi chú này.</p>') +
+          '</article>';
+        UI.refresh($('#panel'));
+      }
+
+      function renderAll() { renderList(); renderPanel(); }
+
+      UI.render(function (ctx) {
+        ev = ctx.event; me = ctx.user;
+        if (D.visibleEvents().indexOf(ev) === -1) return;   // shell shows forbidden
+        // Notes are read by Event members only (S16), workspace roles outside the Event included.
+        if (!D.eventMember(ev.id, me.id)) { UI.setState('forbidden'); return; }
+        if (UI.getState() === 'forbidden') UI.setState('data');
+        var list = evNotes();
+        if (!selectedId || !D.byId(list, selectedId)) { selectedId = list[0] ? list[0].id : null; mode = 'read'; }
+        if (mode !== 'new' && selectedId && D.byId(D.notes, selectedId).by !== me.id) mode = 'read';
+        renderAll();
+        if (!list.length && mode !== 'new' && UI.getState() === 'data') { autoEmpty = true; UI.setState('empty'); }
+        else if ((list.length || mode === 'new') && autoEmpty && UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+      });
+
+      function startNew() {
+        mode = 'new';
+        if (UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+        renderAll();
+      }
+      function save() {
+        var title = $('#n-title').value.trim(), body = $('#n-body').value.trim();
+        var bad = !title;
+        $('#f-title').classList.toggle('has-error', bad); $('#n-title').setAttribute('aria-invalid', String(bad)); $('#n-title-e').hidden = !bad;
+        if (bad) { $('#n-title').focus(); return; }
+        if (mode === 'new') {
+          var n = { id: 'n-' + Date.now(), eventId: ev.id, title: title, body: body, by: me.id, at: nowIso() };
+          D.notes.push(n); selectedId = n.id;
+          UI.toast('Đã tạo ghi chú.', 'success');
+        } else {
+          var cur = D.byId(D.notes, selectedId);
+          if (cur.by !== me.id) return;
+          cur.title = title; cur.body = body; cur.updatedAt = nowIso();
+          UI.toast('Đã lưu ghi chú.', 'success');
+        }
+        mode = 'read'; renderAll();
+      }
+      function cancel() {
+        mode = 'read';
+        if (!evNotes().length) { autoEmpty = true; UI.setState('empty'); }
+        renderAll();
+      }
+
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest('#btn-new, #btn-new-empty, #n-edit, #n-cancel, [data-note]');
+        if (!t) return;
+        if (t.id === 'btn-new' || t.id === 'btn-new-empty') startNew();
+        else if (t.id === 'n-edit') { mode = 'edit'; renderPanel(); }
+        else if (t.id === 'n-cancel') cancel();
+        else if (t.dataset.note) { selectedId = t.dataset.note; mode = 'read'; renderAll(); }
+      });
+      document.addEventListener('submit', function (e) { if (e.target.id === 'editor') { e.preventDefault(); save(); } });
+      $('#q').addEventListener('input', renderList);
+    })();
+  </script>
+</body>
+</html>

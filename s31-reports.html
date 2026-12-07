@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Báo cáo · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    /* layout only: simple CSS bar charts, values always printed as text */
+    .bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+    .bars li { display: grid; grid-template-columns: 150px minmax(0, 1fr) 56px; gap: 12px; align-items: center; font-size: 13px; }
+    .bars--wide li { grid-template-columns: 220px minmax(0, 1fr) 120px; }
+    .bar-track { position: relative; height: 14px; border-radius: 999px; background: var(--color-box-app); border: 1px solid var(--color-stroke2-app); overflow: visible; }
+    .bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--color-primary-app); min-width: 2px; }
+    .bar-fill--low { background: var(--color-coral-app); }
+    .bar-mark { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--color-ink-app); }
+    .bar-value { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .big-num { font-size: 32px; font-weight: 600; line-height: 1.1; }
+    .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+    .filters .field { min-width: 180px; }
+  </style>
+</head>
+<body data-screen="s31">
+
+  <div class="page" data-state-root data-skeleton="cards">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="bar-chart"></span>
+        <div>
+          <h1 class="page-title">Báo cáo</h1>
+          <p class="page-subtitle">Số liệu vận hành của workspace, tính từ dữ liệu hiện có. Xem trên màn, chưa có xuất file.</p>
+        </div>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack">
+      <form class="card card--box filters" id="filters" aria-label="Bộ lọc báo cáo" onsubmit="return false">
+        <div class="field"><label class="label" for="f-year">Năm học</label><select class="select" id="f-year"></select></div>
+        <div class="field"><label class="label" for="f-unit">Đơn vị</label><select class="select" id="f-unit"></select></div>
+        <div class="field"><label class="label" for="f-from">Diễn ra từ ngày</label><input class="input" type="date" id="f-from"></div>
+        <div class="field" id="fld-to"><label class="label" for="f-to">Đến ngày</label><input class="input" type="date" id="f-to" aria-describedby="f-to-e"><p class="error-text" id="f-to-e" role="alert" hidden></p></div>
+        <button type="button" class="btn btn--ghost" id="f-reset"><span data-icon="rotate-ccw"></span>Đặt lại</button>
+        <p class="hint" id="scope-note" style="flex-basis:100%"></p>
+      </form>
+
+      <h2 class="section-title">Vận hành</h2>
+      <div class="grid grid--2">
+        <section class="card" aria-labelledby="h-req">
+          <div class="card__head"><h3 class="card__title" id="h-req"><span data-icon="file-text"></span>Yêu cầu theo trạng thái</h3><span class="card__subtitle" id="req-total"></span></div>
+          <div id="req-chart"></div>
+        </section>
+        <section class="card" aria-labelledby="h-ev">
+          <div class="card__head"><h3 class="card__title" id="h-ev"><span data-icon="calendar-days"></span>Event theo giai đoạn</h3><span class="card__subtitle" id="ev-total"></span></div>
+          <div id="ev-chart"></div>
+        </section>
+        <section class="card" aria-labelledby="h-wait">
+          <div class="card__head"><h3 class="card__title" id="h-wait"><span data-icon="hourglass"></span>Thời gian chờ duyệt trung bình</h3></div>
+          <div id="wait"></div>
+        </section>
+        <section class="card" aria-labelledby="h-bk">
+          <div class="card__head"><h3 class="card__title" id="h-bk"><span data-icon="map-pin"></span>Đặt chỗ bị từ chối</h3><a class="link text-sm" href="s26-bookings.html">Lịch đặt chỗ</a></div>
+          <div id="bk"></div>
+        </section>
+      </div>
+
+      <div id="money-wrap" class="stack"></div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="bar-chart"></span></div>
+        <p class="state-block__title">Chưa có số liệu để báo cáo</p>
+        <p class="state-block__text">Báo cáo có số khi đơn vị gửi yêu cầu và Event được cấp trong năm học này.</p>
+        <a class="btn" href="s07-requests.html"><span data-icon="file-text"></span>Xem yêu cầu</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+      var REQ_KEYS = ['submitted', 'in_review', 'approved', 'converted', 'rejected', 'cancelled'];   // drafts are not counted
+      var sim = { threshold: null };
+
+      function yearRange(label) { var y = label.split('–'); return [y[0] + '-08-01', y[1] + '-07-31']; }
+      function readFilters() {
+        var r = yearRange($('#f-year').value);
+        return { from: [r[0], $('#f-from').value].sort()[1] || r[0], to: [r[1], $('#f-to').value || r[1]].sort()[0], unit: $('#f-unit').value, year: $('#f-year').value };
+      }
+      function inScope(f, unitId, iso) { var d = (iso || '').slice(0, 10); return (!f.unit || unitId === f.unit) && d >= f.from && d <= f.to; }
+      function hours(a, b) { return (Date.parse(b) - Date.parse(a)) / 3600000; }
+
+      function bars(rows, wide) {
+        var max = Math.max.apply(null, rows.map(function (r) { return r.value; }).concat([1]));
+        return '<ul class="bars' + (wide ? ' bars--wide' : '') + '">' + rows.map(function (r) {
+          return '<li><span>' + r.label + '</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:' + (r.value / max * 100) + '%"></span></span><span class="bar-value">' + r.value + '</span></li>';
+        }).join('') + '</ul>';
+      }
+
+      // Average wait: from the submission of the decided version to the final decision (approved: last gate; rejected: the rejecting gate).
+      function waitSamples(list) {
+        return list.map(function (rq) {
+          var live = D.liveGates(rq), sent = rq.versions.length ? rq.versions[rq.versions.length - 1].at : null, end = null;
+          if (rq.status === 'rejected') { var rj = live.filter(function (g) { return g.state === 'rejected'; })[0]; end = rj && rj.at; }
+          else if ((rq.status === 'approved' || rq.status === 'converted') && live.every(function (g) { return g.at; })) end = live.map(function (g) { return g.at; }).sort().pop();
+          return sent && end ? hours(sent, end) : null;
+        }).filter(function (h) { return h !== null; });
+      }
+      function fmtWait(h) { return h >= 48 ? (h / 24).toFixed(1).replace('.', ',') + ' ngày' : Math.round(h) + ' giờ'; }
+
+      function renderWork(f) {
+        var reqs = D.requests.filter(function (r) { return r.status !== 'draft' && inScope(f, r.unitId, r.start); });
+        $('#req-total').textContent = reqs.length + ' yêu cầu, không tính bản nháp';
+        $('#req-chart').innerHTML = reqs.length ? bars(REQ_KEYS.map(function (k) { return { label: D.status.request[k].label, value: reqs.filter(function (r) { return r.status === k; }).length }; })) : '<p class="empty-inline">Không có yêu cầu nào trong phạm vi lọc.</p>';
+
+        var evs = D.events.filter(function (e) { return inScope(f, e.unitId, e.start); });
+        $('#ev-total').textContent = evs.length + ' Event';
+        $('#ev-chart').innerHTML = evs.length ? bars(Object.keys(D.status.phase).map(function (k) { return { label: D.status.phase[k].label, value: evs.filter(function (e) { return e.phase === k; }).length }; })) : '<p class="empty-inline">Không có Event nào trong phạm vi lọc.</p>';
+
+        var s = waitSamples(reqs);
+        if (!s.length) {
+          $('#wait').innerHTML = '<p class="big-num muted" style="font-size:22px">Chưa đủ dữ liệu</p><p class="text-sm muted" style="margin-top:6px">Cần ít nhất một yêu cầu có cả mốc gửi và mốc quyết định cuối trong phạm vi lọc.</p>';
+        } else {
+          var avg = s.reduce(function (a, b) { return a + b; }, 0) / s.length;
+          $('#wait').innerHTML = '<p class="big-num">' + fmtWait(avg) + '</p><p class="text-sm muted" style="margin-top:6px">Tính trên ' + s.length + ' yêu cầu đã có quyết định cuối · nhanh nhất ' + fmtWait(Math.min.apply(null, s)) + ', chậm nhất ' + fmtWait(Math.max.apply(null, s)) + '</p>' +
+            '<p class="text-xs muted" style="margin-top:8px">Từ lúc gửi phiên bản được quyết định đến cổng cuối cùng duyệt, hoặc cổng từ chối.</p>';
+        }
+
+        var rejected = D.bookings.filter(function (b) { var ev = D.event(b.eventId); return b.status === 'rejected' && ev && inScope(f, ev.unitId, b.start); });
+        $('#bk').innerHTML = '<p class="big-num">' + rejected.length + '</p><p class="text-sm muted" style="margin:4px 0 10px">đặt chỗ bị Facilities từ chối</p>' +
+          (rejected.length ? '<ul class="list">' + rejected.map(function (b) {
+            var v = D.byId(D.venues, b.venueId), ev = D.event(b.eventId);
+            return '<li class="list__item"><span class="list__main"><span class="list__title" style="display:block">' + esc(v.name) + ' · ' + D.fmtDate(b.start) + '</span><span class="list__meta">' + esc(ev.name) + (b.reason ? ' · ' + esc(b.reason) : '') + '</span></span></li>';
+          }).join('') + '</ul>' : '');
+      }
+
+      function renderMoney(f) {
+        var box = $('#money-wrap');
+        if (!D.can('money.view')) { box.innerHTML = ''; return; }
+        var pct = sim.threshold || D.workspace.policy.lowAvailableWarningPct;
+        var evs = D.events.filter(function (e) { return e.fundSource === 'fund' && inScope(f, e.unitId, e.start); });
+        var allocated = evs.reduce(function (a, e) { return a + D.effectiveAllocation(e); }, 0);
+        var spent = evs.reduce(function (a, e) { return a + D.eventFinance(e).expense; }, 0);
+        var fund = D.fundSummary();
+        var watch = evs.filter(function (e) { return e.phase !== 'closed_financial' && e.allocation > 0; }).map(function (e) {
+          var fin = D.eventFinance(e); return { ev: e, fin: fin, pct: fin.available / e.allocation * 100 };
+        }).sort(function (a, b) { return a.pct - b.pct; });
+        var low = watch.filter(function (w) { return w.pct < pct; });
+        var stat = function (icon, tone, label, value, sub) { return '<div class="stat"><span class="stat__icon stat__icon--' + tone + '"><span data-icon="' + icon + '"></span></span><span><span class="stat__label" style="display:block">' + label + '</span><span class="stat__value stat__value--money" style="display:block">' + D.fmtMoney(value) + '</span><span class="stat__sub" style="display:block">' + sub + '</span></span></div>'; };
+        box.innerHTML = '<h2 class="section-title">Tiền</h2>' +
+          '<div class="grid grid--3">' +
+          stat('wallet', 'blue', 'Đã phân bổ', allocated, evs.length + ' Event dùng quỹ trường trong phạm vi lọc') +
+          stat('banknote', 'yellow', 'Đã chi', spent, 'Expense đã ghi, không tính nháp và void') +
+          stat('package', 'green', 'Còn phân bổ', fund.remaining, 'Toàn quỹ ' + esc(D.fund.academicYear) + ', không lọc theo đơn vị hay ngày') +
+          '</div>' +
+          '<section class="card" aria-labelledby="h-low"><div class="card__head"><h3 class="card__title" id="h-low"><span data-icon="alert-triangle"></span>Event có Available dưới mốc cảnh báo</h3><span class="card__subtitle">Mốc cảnh báo: ' + pct + '% hạn mức · Workspace Admin đổi mốc trong <a class="link" href="s22-settings.html">Thiết lập</a></span></div>' +
+          (low.length
+            ? '<div class="table-wrap"><table class="table"><thead><tr><th scope="col" class="col-title">Event</th><th scope="col">Giai đoạn</th><th scope="col" class="col-num">Hạn mức</th><th scope="col" class="col-num">Đã chi</th><th scope="col" class="col-num">Available</th><th scope="col" class="col-num">Còn lại</th></tr></thead><tbody>' +
+              low.map(function (w) { return '<tr class="is-clickable" tabindex="0" data-href="s14-event-budget.html?event=' + w.ev.id + '"><td><div class="cell-title">' + esc(w.ev.name) + '</div><div class="cell-sub">' + w.ev.code + '</div></td><td>' + D.badge('phase', w.ev.phase) + '</td><td class="num">' + D.fmtMoney(w.ev.allocation) + '</td><td class="num">' + D.fmtMoney(w.fin.expense) + '</td><td class="num">' + D.fmtMoney(w.fin.available) + '</td><td class="num">' + w.pct.toFixed(1).replace('.', ',') + '%</td></tr>'; }).join('') + '</tbody></table></div>'
+            : '<p class="empty-inline">Không có Event nào có Available dưới ' + pct + '% hạn mức.</p>') +
+          (watch.length ? '<h4 class="text-sm" style="margin:16px 0 10px">Available còn lại theo Event, vạch đen là mốc cảnh báo</h4><ul class="bars bars--wide">' + watch.map(function (w) {
+            var lowCls = w.pct < pct ? ' bar-fill--low' : '';
+            return '<li><span>' + esc(w.ev.name) + '</span><span class="bar-track" aria-hidden="true"><span class="bar-fill' + lowCls + '" style="width:' + Math.max(0, w.pct) + '%"></span><span class="bar-mark" style="left:' + pct + '%"></span></span><span class="bar-value">' + w.pct.toFixed(1).replace('.', ',') + '%' + (w.pct < pct ? ' <span class="sr-only">dưới mốc cảnh báo</span>' : '') + '</span></li>';
+          }).join('') + '</ul><p class="text-xs muted" style="margin-top:8px">Không tính Event đã đóng tài chính: phần chưa chi đã trả về quỹ.</p>' : '') +
+          '<div class="demo-sim" style="margin-top:14px"><span class="demo-sim__label"><span data-icon="info" data-icon-class="icon--sm"></span>Mô phỏng</span><label class="choice"><input type="checkbox" id="sim-30"' + (sim.threshold ? ' checked' : '') + '>Workspace Admin đặt mốc cảnh báo 30% trong Thiết lập</label></div>' +
+          '</section>';
+      }
+
+      function renderAll() {
+        var f = readFilters();
+        var bad = $('#f-from').value && $('#f-to').value && $('#f-to').value < $('#f-from').value;
+        $('#fld-to').classList.toggle('has-error', !!bad); $('#f-to').setAttribute('aria-invalid', String(!!bad));
+        $('#f-to-e').hidden = !bad; $('#f-to-e').innerHTML = bad ? UI.icon('alert-triangle') + 'Ngày kết thúc không được trước ngày bắt đầu.' : '';
+        if (bad) return;
+        var y = D.byId(D.academicYears, 'ay-' + f.year.slice(0, 4));
+        $('#scope-note').textContent = 'Lọc theo ngày diễn ra, trong năm học ' + f.year + ' (' + D.fmtDate(f.from) + ' – ' + D.fmtDate(f.to) + ')' + (y && y.status === 'locked' ? '. Năm học này đã khóa sổ, chỉ xem.' : '.');
+        renderWork(f); renderMoney(f); UI.refresh();
+      }
+
+      UI.render(function (ctx) {
+        if (!$('#f-year').options.length) {
+          $('#f-year').innerHTML = D.academicYears.slice().reverse().map(function (y) { return '<option value="' + y.label + '"' + (y.label === D.workspace.academicYear ? ' selected' : '') + '>' + y.label + (y.status === 'locked' ? ' (đã khóa)' : '') + '</option>'; }).join('');
+          $('#f-unit').innerHTML = '<option value="">Mọi đơn vị</option>' + D.units.map(function (u) { return '<option value="' + u.id + '">' + esc(u.name) + (u.status === 'inactive' ? ' (ngừng hoạt động)' : '') + '</option>'; }).join('');
+        }
+        renderAll();
+      });
+
+      $('#filters').addEventListener('change', renderAll);
+      $('#f-reset').addEventListener('click', function () { $('#f-year').value = D.workspace.academicYear; $('#f-unit').value = ''; $('#f-from').value = ''; $('#f-to').value = ''; renderAll(); });
+      document.addEventListener('change', function (e) { if (e.target.id === 'sim-30') { sim.threshold = e.target.checked ? 30 : null; renderAll(); } });
+    })();
+  </script>
+</body>
+</html>

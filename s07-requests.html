@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Danh sách yêu cầu · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body data-screen="s07">
+
+  <div class="page" data-state-root data-skeleton="table">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="file-text"></span>
+        <div>
+          <h1 class="page-title">Yêu cầu tổ chức sự kiện</h1>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+      <div class="page-header__actions">
+        <a class="btn" id="btn-create" href="s08-request-form.html"><span data-icon="plus"></span>Tạo yêu cầu</a>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack" id="scope">
+      <div class="toolbar">
+        <div class="toolbar__filters" data-filter="status" role="group" aria-label="Lọc theo trạng thái" id="status-pills"></div>
+      </div>
+      <div class="toolbar">
+        <div class="toolbar__filters">
+          <label class="sr-only" for="f-unit">Đơn vị</label>
+          <select class="pill" id="f-unit" data-filter="unit"></select>
+          <label class="sr-only" for="f-gate">Cổng đang chờ</label>
+          <select class="pill" id="f-gate" data-filter="gate">
+            <option value="">Mọi cổng đang chờ</option>
+          </select>
+          <label class="pill-check"><input type="checkbox" data-filter="mine" value="1">Của tôi</label>
+        </div>
+        <label class="search"><span class="sr-only">Tìm yêu cầu</span><span data-icon="search"></span><input type="search" data-search placeholder="Tìm theo mã hoặc tên"></label>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr id="thead-row"></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="table-foot">
+        <p class="text-xs muted" id="budget-note"></p>
+        <div data-pagination></div>
+      </div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="inbox"></span></div>
+        <p class="state-block__title">Chưa có yêu cầu nào</p>
+        <p class="state-block__text" id="empty-text"></p>
+        <a class="btn" id="btn-create-empty" href="s08-request-form.html"><span data-icon="plus"></span>Tạo yêu cầu</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml;
+      var OPEN = 'draft,submitted,in_review,approved,converted';
+      var PILLS = [
+        ['Đang mở', OPEN, true], ['Chờ duyệt', 'submitted,in_review'], ['Đã duyệt', 'approved'], ['Đã cấp Event', 'converted'],
+        ['Nháp', 'draft'], ['Từ chối', 'rejected'], ['Đã rút', 'cancelled'], ['Tất cả', '']
+      ];
+      var table = null, autoEmpty = false;
+
+      // Create: Requester of at least one Active Unit, or Coordinator (S07 "Hành động").
+      function canCreate(role, user) {
+        if (role === 'coordinator') return true;
+        return D.can('request.create', role) && user.unitIds.some(function (id) { return D.unit(id).status === 'active'; });
+      }
+
+      UI.render(function (ctx) {
+        var list = D.visibleRequests().slice().sort(function (a, b) { return (b.submittedAt || b.createdAt) > (a.submittedAt || a.createdAt) ? 1 : -1; });
+        var showBudgetCol = ctx.role === 'finance' || ctx.role === 'admin' || list.some(function (r) { return r.requesterId === ctx.user.id; });
+        var create = canCreate(ctx.role, ctx.user);
+        UI.$('#btn-create').hidden = !create;
+        UI.$('#btn-create-empty').hidden = !create;
+        UI.$('#subtitle').textContent = 'Năm học ' + D.workspace.academicYear + ' · ' + list.length + ' yêu cầu bạn được xem';
+        UI.$('#empty-text').textContent = create
+          ? 'Đơn vị gửi yêu cầu để được duyệt và cấp Event. Bắt đầu bằng yêu cầu đầu tiên.'
+          : 'Bạn chưa gửi yêu cầu nào và chưa được gán duyệt yêu cầu nào trong năm học này.';
+        UI.$('#budget-note').innerHTML = !showBudgetCol ? '' : (ctx.role === 'finance' || ctx.role === 'admin')
+          ? 'Ngân sách đề nghị hiển thị với Finance Officer và Workspace Admin.'
+          : 'Bạn chỉ thấy ngân sách của yêu cầu do mình gửi.';
+
+        // Status pills with counts
+        UI.$('#status-pills').innerHTML = PILLS.map(function (p) {
+          var keys = p[1] ? p[1].split(',') : null;
+          var n = list.filter(function (r) { return !keys || keys.indexOf(r.status) !== -1; }).length;
+          return '<button type="button" class="pill' + (p[2] ? ' is-active' : '') + '" data-value="' + p[1] + '"' + (p[2] ? ' data-default' : '') + ' aria-pressed="' + !!p[2] + '">' + p[0] + '<span class="pill__count">' + n + '</span></button>';
+        }).join('');
+
+        // Unit + gate selects
+        var unitIds = list.map(function (r) { return r.unitId; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+        UI.$('#f-unit').innerHTML = '<option value="">Mọi đơn vị</option>' + unitIds.map(function (id) { return '<option value="' + id + '">' + esc(D.unit(id).name) + '</option>'; }).join('');
+        UI.$('#f-gate').innerHTML = '<option value="">Mọi cổng đang chờ</option>' + Object.keys(D.labels.gate).map(function (k) { return '<option value="' + k + '">Chờ cổng ' + D.labels.gate[k] + '</option>'; }).join('');
+
+        var cols = ['Mã', 'Tên yêu cầu', 'Đơn vị', 'Trạng thái', 'Bản', 'Ngày diễn ra', 'Cổng đang chờ'];
+        if (showBudgetCol) cols.push('Ngân sách');
+        cols.push('Event');
+        UI.$('#thead-row').innerHTML = cols.map(function (c) { return '<th scope="col"' + ({ 'Ngân sách': ' class="col-num"', 'Tên yêu cầu': ' class="col-title"', 'Đơn vị': ' class="col-unit"' }[c] || '') + '>' + c + '</th>'; }).join('');
+
+        UI.$('#rows').innerHTML = list.map(function (r) {
+          var pend = D.pendingGates(r), unit = D.unit(r.unitId), ev = r.eventId && D.event(r.eventId);
+          var mine = r.requesterId === ctx.user.id;
+          var budget = !showBudgetCol ? '' : '<td class="num">' + (D.requestBudgetVisible(r) ? D.fmtMoney(r.budget) + (r.fundSource === 'self' ? '<div class="cell-sub">Tự túc</div>' : '') : '<span class="lock-text"><span data-icon="lock"></span>Không hiển thị</span>') + '</td>';
+          return '<tr data-row tabindex="0" class="is-clickable' + (r.status === 'rejected' || r.status === 'cancelled' ? ' is-muted' : '') + '" data-href="s09-request-detail.html?id=' + r.id + '"' +
+            ' data-f-status="' + r.status + '" data-f-unit="' + r.unitId + '" data-f-gate="' + pend.map(function (g) { return g.key; }).join(' ') + '" data-f-mine="' + (mine ? '1' : '') + '"' +
+            ' data-search="' + esc(r.code + ' ' + r.name) + '">' +
+            '<td><span class="code">' + r.code + '</span></td>' +
+            '<td><div class="cell-title">' + esc(r.name) + '</div><div class="cell-sub">' + esc(D.person(r.requesterId).name) + (mine ? ' (bạn)' : '') + '</div></td>' +
+            '<td>' + esc(unit.name) + (unit.status === 'inactive' ? '<div class="cell-sub">Đơn vị ngừng hoạt động</div>' : '') + '</td>' +
+            '<td>' + D.badge('request', r.status) + '</td>' +
+            '<td class="nowrap">' + (r.version ? 'v' + r.version : '<span class="muted">Chưa gửi</span>') + '</td>' +
+            '<td>' + D.fmtRange(r.start, r.end).split(' – ').map(function (d) { return '<span class="nowrap">' + d + '</span>'; }).join(' – ') + '</td>' +
+            '<td>' + (pend.length ? '<span class="row row--wrap" style="gap:4px">' + pend.map(function (g) { return '<span class="chip">' + D.labels.gate[g.key] + '</span>'; }).join('') + '</span>' : '<span class="muted">—</span>') + '</td>' +
+            budget +
+            '<td>' + (ev ? '<a class="link nowrap" href="s11-event-overview.html?event=' + ev.id + '">' + ev.code + '</a>' : '<span class="muted">—</span>') + '</td></tr>';
+        }).join('');
+
+        if (!table) table = UI.bindTable('#scope', { pageSize: 8 });
+        else table.reset();
+
+        // Real empty list for this role -> empty state; switching back restores data.
+        if (!list.length && UI.getState() === 'data') { autoEmpty = true; UI.setState('empty'); }
+        else if (list.length && autoEmpty && UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+      });
+    })();
+  </script>
+</body>
+</html>

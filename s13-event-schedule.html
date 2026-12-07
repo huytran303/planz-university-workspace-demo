@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lịch trong Event · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--color-stroke2-app); border-radius: var(--radius-xl); overflow: hidden; background: #fff; }
+    .cal__dow { padding: 8px 10px; font-size: 12px; font-weight: 500; color: var(--color-icon2-app); background: var(--color-box-app); border-bottom: 1px solid var(--color-stroke2-app); }
+    .cal__day { min-height: 112px; padding: 6px 8px; border-right: 1px solid var(--color-stroke1-app); border-bottom: 1px solid var(--color-stroke1-app); min-width: 0; }
+    .cal__day:nth-child(7n) { border-right: 0; }
+    .cal__day.is-out { background: var(--color-box-app); color: var(--color-icon-app); }
+    .cal__day.is-event { background: var(--color-light-yellow-app); }
+    .cal__num { font-size: 12px; font-weight: 500; display: inline-flex; width: 22px; height: 22px; align-items: center; justify-content: center; border-radius: 999px; }
+    .cal__day.is-today .cal__num { background: var(--color-ink-app); color: #fff; }
+    .cal__item { display: flex; align-items: center; gap: 4px; width: 100%; margin-top: 4px; padding: 2px 6px; border-radius: var(--radius-sm); font: inherit; font-size: 12px; line-height: 18px; text-align: left; border: 0; background: var(--color-box2-app); color: var(--color-ink-app); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cal__item .icon { width: 12px; height: 12px; flex-shrink: 0; }
+    .cal__item--event { background: var(--color-banana-app); }
+    .cal__item--ms { background: var(--color-violet-app); }
+    .cal__item--task { background: var(--color-light-blue-app); }
+    .cal__item--done { background: var(--color-box2-app); color: var(--color-icon2-app); text-decoration: line-through; }
+    button.cal__item { cursor: pointer; }
+    button.cal__item:hover { box-shadow: inset 0 0 0 1px var(--color-stroke3-app); }
+    .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--color-body-app); }
+    .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+    .legend .l-event::before { background: var(--color-banana-app); }
+    .legend .l-ms::before { background: var(--color-violet-app); }
+    .legend .l-task::before { background: var(--color-light-blue-app); }
+  </style>
+</head>
+<body data-screen="s13" data-event="ev-01">
+
+  <div class="page" data-state-root data-skeleton="cards">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="calendar"></span>
+        <div><h2 class="page-title">Lịch trong Event</h2><p class="page-subtitle">Ngày diễn ra, milestone và hạn task của Event.</p></div>
+      </div>
+      <div class="page-header__actions">
+        <div class="segmented" role="radiogroup" aria-label="Cách xem">
+          <label><input type="radio" name="view" value="month" checked><span>Tháng</span></label>
+          <label><input type="radio" name="view" value="list"><span>Danh sách</span></label>
+        </div>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack">
+      <div id="perm-note"></div>
+      <div class="row row--between row--wrap">
+        <div class="row" id="month-nav">
+          <button type="button" class="btn btn--sm btn--outline btn--icon" id="prev" aria-label="Tháng trước"><span data-icon="chevron-left"></span></button>
+          <h3 class="section-title" id="month-label" style="margin:0;min-width:130px;text-align:center" aria-live="polite"></h3>
+          <button type="button" class="btn btn--sm btn--outline btn--icon" id="next" aria-label="Tháng sau"><span data-icon="chevron-right"></span></button>
+          <button type="button" class="btn btn--sm btn--ghost" id="to-event">Về tháng diễn ra</button>
+        </div>
+        <div class="legend" aria-hidden="true"><span class="l-event">Ngày diễn ra</span><span class="l-ms">Milestone</span><span class="l-task">Hạn task</span></div>
+      </div>
+      <div class="cal" id="cal"></div>
+      <div id="list-view" hidden>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th scope="col">Ngày</th><th scope="col">Loại</th><th scope="col" class="col-title">Nội dung</th><th scope="col">Người nhận</th><th scope="col"><span class="sr-only">Thao tác</span></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </div>
+      <p class="hint" id="undated"></p>
+    </div>
+  </div>
+
+  <!-- Edit a task deadline (form instead of drag and drop) -->
+  <div class="overlay" id="m-due" role="dialog" aria-modal="true" aria-labelledby="m-due-t" hidden>
+    <div class="modal">
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-due-t">Đổi hạn task</h2><p class="modal__desc" id="m-due-d"></p></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <div class="field" id="d-due-f"><label class="label" for="d-due">Hạn mới<span class="req" aria-hidden="true">*</span></label><input class="input" type="date" id="d-due" aria-describedby="d-due-e"><p class="error-text" id="d-due-e" role="alert" hidden><span data-icon="alert-triangle"></span>Chọn ngày hạn mới.</p></div>
+      <div class="modal__foot">
+        <button type="button" class="btn btn--outline" data-close-modal>Hủy</button>
+        <button type="button" class="btn" id="d-save">Lưu hạn</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$, $$ = UI.$$;
+      var DOW = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+      var CLOSED = ['closed_operational', 'closed_financial'];
+      var view = 'month', cursor = null, editing = null, lastEventId = null;
+
+      function pad(n) { return (n < 10 ? '0' : '') + n; }
+      function iso(y, m, d) { var dt = new Date(Date.UTC(y, m, d)); return dt.getUTCFullYear() + '-' + pad(dt.getUTCMonth() + 1) + '-' + pad(dt.getUTCDate()); }
+      function canEdit() {
+        var ev = UI.event, m = D.eventMember(ev.id, D.currentUser().id);
+        return !!(m && m.perms.tasks && m.perms.schedule) && CLOSED.indexOf(ev.phase) === -1;
+      }
+
+      // All dated items of the Event: event days, milestones, task deadlines.
+      function items() {
+        var ev = UI.event, out = [];
+        var s = ev.start.slice(0, 10), e = ev.end.slice(0, 10), d = s;
+        while (d <= e) { out.push({ date: d, kind: 'event', title: ev.name, sub: d === s ? 'Bắt đầu ' + ev.start.slice(11, 16) : (d === e ? 'Kết thúc ' + ev.end.slice(11, 16) : 'Cả ngày') }); d = iso(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10) + 1); }
+        D.milestones.filter(function (m) { return m.eventId === ev.id && m.due; }).forEach(function (m) { out.push({ date: m.due, kind: 'ms', title: m.name }); });
+        D.tasks.filter(function (t) { return t.eventId === ev.id && t.due; }).forEach(function (t) { out.push({ date: t.due, kind: 'task', title: t.name, task: t }); });
+        var order = { event: 0, ms: 1, task: 2 };
+        return out.sort(function (a, b) { return a.date > b.date ? 1 : a.date < b.date ? -1 : order[a.kind] - order[b.kind]; });
+      }
+      var KIND = { event: ['calendar-days', 'Ngày diễn ra'], ms: ['flag', 'Milestone'], task: ['list-checks', 'Hạn task'] };
+
+      function chip(it, edit) {
+        var cls = 'cal__item cal__item--' + (it.task && it.task.status === 'done' ? 'done' : it.kind);
+        var label = esc(it.title);
+        if (it.task && edit) return '<button type="button" class="' + cls + '" data-due="' + it.task.id + '" title="' + label + ' · bấm để đổi hạn">' + UI.icon(KIND[it.kind][0]) + '<span>' + label + '</span></button>';
+        return '<span class="' + cls + '" title="' + KIND[it.kind][1] + ': ' + label + '">' + UI.icon(KIND[it.kind][0]) + '<span>' + label + '</span></span>';
+      }
+
+      function renderMonth(all, edit) {
+        var y = cursor.y, m = cursor.m, first = new Date(Date.UTC(y, m, 1)), lead = (first.getUTCDay() + 6) % 7;
+        var days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), cells = Math.ceil((lead + days) / 7) * 7;
+        var ev = UI.event, s = ev.start.slice(0, 10), e = ev.end.slice(0, 10);
+        $('#month-label').textContent = 'Tháng ' + (m + 1) + '/' + y;
+        var html = DOW.map(function (d) { return '<div class="cal__dow">' + d + '</div>'; }).join('');
+        for (var i = 0; i < cells; i++) {
+          var d = iso(y, m, i - lead + 1), out = +d.slice(5, 7) - 1 !== m;
+          var mine = all.filter(function (it) { return it.date === d && it.kind !== 'event'; });
+          var cls = 'cal__day' + (out ? ' is-out' : '') + (d >= s && d <= e ? ' is-event' : '') + (d === D.TODAY ? ' is-today' : '');
+          html += '<div class="' + cls + '" title="' + D.fmtDate(d) + (d >= s && d <= e ? ', ngày diễn ra' : '') + '"><span class="cal__num">' + +d.slice(8, 10) + '</span>' +
+            (d === s ? chip({ kind: 'event', title: ev.name }) : '') + mine.map(function (it) { return chip(it, edit); }).join('') + '</div>';
+        }
+        $('#cal').innerHTML = html;
+      }
+
+      function renderList(all, edit) {
+        $('#rows').innerHTML = all.map(function (it) {
+          var t = it.task, late = t && t.status !== 'done' && D.daysFromToday(t.due) < 0;
+          return '<tr' + (t && t.status === 'done' ? ' class="is-muted"' : '') + '><td class="nowrap">' + D.fmtDate(it.date) + (it.date === D.TODAY ? '<div class="cell-sub">Hôm nay</div>' : '') + '</td>' +
+            '<td><span class="row" style="gap:6px">' + UI.icon(KIND[it.kind][0], 'icon--sm') + KIND[it.kind][1] + '</span></td>' +
+            '<td><div class="cell-title">' + esc(it.title) + '</div>' + (it.sub ? '<div class="cell-sub">' + it.sub + '</div>' : '') + (t ? '<div class="cell-sub">' + D.status.task[t.status].label + (late ? ' · quá hạn ' + (-D.daysFromToday(t.due)) + ' ngày' : '') + '</div>' : '') + '</td>' +
+            '<td>' + (t ? D.personChip(t.assigneeId) : '<span class="muted">—</span>') + '</td>' +
+            '<td>' + (t && edit ? '<button type="button" class="btn btn--sm btn--outline" data-due="' + t.id + '"><span data-icon="calendar-clock"></span>Đổi hạn</button>' : '') + '</td></tr>';
+        }).join('') || '<tr><td colspan="5" class="empty-inline">Event chưa có mốc nào có ngày.</td></tr>';
+      }
+
+      function renderAll() {
+        var ev = UI.event;
+        if (!ev) return;
+        if (ev.id !== lastEventId) { lastEventId = ev.id; cursor = { y: +ev.start.slice(0, 4), m: +ev.start.slice(5, 7) - 1 }; }
+        var edit = canEdit(), m = D.eventMember(ev.id, D.currentUser().id), all = items();
+        $('#perm-note').innerHTML = edit
+          ? '<div class="alert alert--info"><span data-icon="calendar-clock"></span><span>Bấm vào một hạn task để đổi hạn. Ngày diễn ra sửa ở tab Tổng quan, milestone sửa ở tab Việc.</span></div>'
+          : '<div class="alert"><span data-icon="eye"></span><span>' + (CLOSED.indexOf(ev.phase) !== -1 ? 'Event đã đóng, lịch chỉ còn xem.' : !m ? 'Bạn không phải thành viên Event này nên chỉ xem lịch.' : 'Đổi hạn task cần cả quyền Tasks và Schedule trong Event. Bạn đang chỉ xem.') + '</span></div>';
+        var undated = D.milestones.filter(function (x) { return x.eventId === ev.id && !x.due; }).length + D.tasks.filter(function (t) { return t.eventId === ev.id && !t.due; }).length;
+        $('#undated').textContent = undated ? undated + ' milestone hoặc task chưa có ngày nên không hiện trên lịch. Xem ở tab Việc.' : '';
+        renderMonth(all, edit); renderList(all, edit);
+        $('#cal').hidden = view !== 'month'; $('#month-nav').hidden = view !== 'month'; $('#list-view').hidden = view !== 'list';
+      }
+      UI.render(renderAll);
+      function rerender() { renderAll(); UI.refresh(); }
+
+      function openDue(id) {
+        editing = D.byId(D.tasks, id);
+        $('#m-due-d').textContent = editing.name + ' · hạn hiện tại ' + D.fmtDate(editing.due);
+        $('#d-due').value = editing.due || '';
+        toggleErr(false);
+        UI.openModal('m-due');
+      }
+      function toggleErr(on) { $('#d-due-f').classList.toggle('has-error', on); $('#d-due').setAttribute('aria-invalid', String(on)); $('#d-due-e').hidden = !on; }
+      function saveDue() {
+        var v = $('#d-due').value;
+        toggleErr(!v);
+        if (!v) { $('#d-due').focus(); return; }
+        var from = editing.due; editing.due = v;
+        UI.closeModal('m-due'); rerender();
+        UI.toast('Đã đổi hạn "' + editing.name + '": ' + D.fmtDate(from) + ' → ' + D.fmtDate(v) + '.', 'success');
+      }
+
+      document.addEventListener('click', function (e) {
+        var t;
+        if ((t = e.target.closest('[data-due]'))) openDue(t.dataset.due);
+        else if (e.target.closest('#d-save')) saveDue();
+        else if (e.target.closest('#prev')) { cursor.m--; if (cursor.m < 0) { cursor.m = 11; cursor.y--; } rerender(); }
+        else if (e.target.closest('#next')) { cursor.m++; if (cursor.m > 11) { cursor.m = 0; cursor.y++; } rerender(); }
+        else if (e.target.closest('#to-event')) { lastEventId = null; rerender(); }
+      });
+      document.addEventListener('change', function (e) { if (e.target.name === 'view') { view = e.target.value; rerender(); } });
+    })();
+  </script>
+</body>
+</html>

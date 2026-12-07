@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Phê duyệt · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body data-screen="s04">
+
+  <div class="page" data-state-root data-skeleton="table">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="badge-check"></span>
+        <div>
+          <h1 class="page-title">Phê duyệt</h1>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack">
+      <div class="tabs" role="tablist" data-tabs aria-label="Hàng đợi phê duyệt" style="align-self:flex-start">
+        <button type="button" class="tab is-active" role="tab" aria-selected="true" aria-controls="p-mine" id="t-mine">Chờ tôi<span class="tab__count" id="c-mine"></span></button>
+        <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="p-done" id="t-done" tabindex="-1">Tôi đã xử lý<span class="tab__count" id="c-done"></span></button>
+        <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="p-late" id="t-late" tabindex="-1" data-roles="admin coordinator">Quá hạn chờ người khác<span class="tab__count" id="c-late"></span></button>
+      </div>
+
+      <section id="p-mine" role="tabpanel" aria-labelledby="t-mine" class="stack stack--sm">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th scope="col">Cổng</th><th scope="col" class="col-title">Yêu cầu</th><th scope="col" class="col-unit">Đơn vị</th><th scope="col">Phiên bản</th><th scope="col">Người gửi</th><th scope="col">Gửi lúc</th><th scope="col">Trạng thái</th></tr></thead>
+            <tbody id="rows-mine"></tbody>
+          </table>
+        </div>
+        <p class="text-xs muted" id="note-mine"></p>
+        <div class="demo-sim" id="sim-box">
+          <span class="demo-sim__label"><span data-icon="info" data-icon-class="icon--sm"></span>Mô phỏng (chỉ có trong demo)</span>
+          <span id="sim-text"></span>
+          <button type="button" class="btn btn--sm btn--outline ml-auto" id="sim-new-version">Gửi phiên bản mới</button>
+        </div>
+      </section>
+
+      <section id="p-done" role="tabpanel" aria-labelledby="t-done" hidden>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th scope="col">Cổng</th><th scope="col" class="col-title">Yêu cầu</th><th scope="col" class="col-unit">Đơn vị</th><th scope="col">Phiên bản</th><th scope="col">Người gửi</th><th scope="col">Gửi lúc</th><th scope="col">Quyết định của bạn</th></tr></thead>
+            <tbody id="rows-done"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="p-late" role="tabpanel" aria-labelledby="t-late" class="stack stack--sm" hidden data-roles="admin coordinator">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th scope="col">Cổng</th><th scope="col" class="col-title">Yêu cầu</th><th scope="col" class="col-unit">Đơn vị</th><th scope="col">Phiên bản</th><th scope="col">Người gửi</th><th scope="col">Gửi lúc</th><th scope="col">Đang chờ</th></tr></thead>
+            <tbody id="rows-late"></tbody>
+          </table>
+        </div>
+        <p class="text-xs muted" id="note-late"></p>
+      </section>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="badge-check"></span></div>
+        <p class="state-block__title">Không còn yêu cầu chờ bạn.</p>
+        <p class="state-block__text">Khi một yêu cầu cần bạn duyệt một cổng, yêu cầu đó sẽ hiện ở đây kèm đúng phiên bản cần duyệt.</p>
+        <a class="btn btn--outline" href="s07-requests.html"><span data-icon="file-text"></span>Xem danh sách yêu cầu</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+      var LATE_DAYS = 2;          // "Quá hạn": waiting longer than this many days since the version was sent
+      var staleRows = [];         // queue rows whose version was replaced while on screen: { request, key, v, at }
+
+      function sentAt(rq, v) { var x = rq.versions.filter(function (y) { return y.v === v; })[0]; return x ? x.at : rq.submittedAt; }
+      function waitDays(rq) { return D.daysFromToday(sentAt(rq, rq.version)) * -1; }
+      function cells(rq, key, v, tail) {
+        var u = D.unit(rq.unitId);
+        return '<td><span class="chip">' + D.labels.gate[key] + '</span></td>' +
+          '<td><div class="cell-title">' + esc(rq.name) + '</div><div class="cell-sub">' + rq.code + '</div></td>' +
+          '<td>' + esc(u.name) + '</td>' +
+          '<td class="nowrap">v' + v + '</td>' +
+          '<td>' + D.personChip(rq.requesterId) + '</td>' +
+          '<td class="nowrap">' + D.fmtDateTime(sentAt(rq, v)) + '</td>' + tail;
+      }
+      function empty(cols, text) { return '<tr class="table-empty"><td colspan="' + cols + '">' + text + '</td></tr>'; }
+
+      function mine(ctx) { return D.approvalsFor(ctx.role); }
+      function done(ctx) {
+        var out = [];
+        D.requests.forEach(function (rq) { rq.gates.forEach(function (g) { if (g.by === ctx.user.id && g.at) out.push({ request: rq, gate: g }); }); });
+        return out.sort(function (a, b) { return a.gate.at > b.gate.at ? -1 : 1; });
+      }
+      // Pending (or blocked) gates someone else must decide, waiting longer than LATE_DAYS.
+      function late(ctx) {
+        var out = [];
+        D.requests.forEach(function (rq) {
+          D.pendingGates(rq).forEach(function (g) {
+            if (D.canDecideGate(rq, g, ctx.role)) return;
+            if (waitDays(rq) > LATE_DAYS) out.push({ request: rq, gate: g });
+          });
+        });
+        return out.sort(function (a, b) { return waitDays(b.request) - waitDays(a.request); });
+      }
+
+      function render(ctx) {
+        var m = mine(ctx), d = done(ctx), l = (ctx.role === 'admin' || ctx.role === 'coordinator') ? late(ctx) : [];
+        var stale = staleRows.filter(function (s) { return s.role === ctx.role; });
+        $('#subtitle').textContent = m.length
+          ? m.length + ' cổng đang chờ bạn quyết định. Mở yêu cầu để duyệt đúng phiên bản.'
+          : 'Không còn yêu cầu chờ bạn. Hàng đợi chỉ gồm cổng bạn được gán.';
+        $('#c-mine').textContent = m.length; $('#c-done').textContent = d.length; $('#c-late').textContent = l.length;
+
+        // Chờ tôi: live rows (actionable on S09) + rows of a replaced version (stale, not actionable).
+        var html = m.map(function (a) {
+          var rq = a.request, g = a.gate;
+          var mineBefore = rq.gates.filter(function (h) { return h.key === g.key && h.state === 'stale' && h.by === ctx.user.id; }).pop();
+          var tail = '<td>' + D.badge('gate', 'pending') + (mineBefore ? '<div class="cell-sub">Quyết định của bạn trên v' + mineBefore.v + ' đã hết hiệu lực</div>' : '') + '</td>';
+          return '<tr tabindex="0" class="is-clickable" data-href="s09-request-detail.html?id=' + rq.id + '">' + cells(rq, g.key, g.v, tail) + '</tr>';
+        }).join('') + stale.map(function (s) {
+          var tail = '<td>' + D.badge('gate', 'stale') + '<div class="cell-sub">Đã có v' + s.request.version + ', không duyệt được bản này</div></td>';
+          return '<tr class="is-muted" aria-disabled="true">' + cells(s.request, s.key, s.v, tail) + '</tr>';
+        }).join('');
+        $('#rows-mine').innerHTML = html || empty(7, 'Không còn yêu cầu chờ bạn.');
+        $('#note-mine').textContent = 'Không có duyệt hàng loạt. Bấm một dòng để mở chi tiết và duyệt trên đúng phiên bản.' +
+          (D.workspace.policy.selfApproval ? '' : ' Policy workspace cấm tự duyệt: cổng của yêu cầu do bạn gửi không vào hàng đợi của bạn.');
+
+        $('#rows-done').innerHTML = d.length ? d.map(function (a) {
+          var rq = a.request, g = a.gate;
+          var tail = '<td>' + D.badge('gate', g.state) + '<div class="cell-sub">' + D.fmtDateTime(g.at) + (g.state === 'stale' ? ' · thay bằng phiên bản mới' : '') + '</div></td>';
+          return '<tr tabindex="0" class="is-clickable' + (g.state === 'stale' ? ' is-muted' : '') + '" data-href="s09-request-detail.html?id=' + rq.id + '">' + cells(rq, g.key, g.v, tail) + '</tr>';
+        }).join('') : empty(7, 'Bạn chưa quyết định cổng nào trong năm học này.');
+
+        $('#rows-late').innerHTML = l.length ? l.map(function (a) {
+          var rq = a.request, g = a.gate;
+          var who = g.state === 'blocked' ? '<span class="badge badge--warning">Thiếu người duyệt</span>' : D.personChip(g.assigneeId);
+          var tail = '<td>' + who + '<div class="cell-sub">Chờ ' + waitDays(rq) + ' ngày</div></td>';
+          return '<tr tabindex="0" class="is-clickable" data-href="s09-request-detail.html?id=' + rq.id + '">' + cells(rq, g.key, g.v, tail) + '</tr>';
+        }).join('') : empty(7, 'Không có cổng nào chờ người khác quá ' + LATE_DAYS + ' ngày.');
+        $('#note-late').textContent = 'Cổng đang chờ người khác quyết định, tính từ lúc gửi phiên bản hiện tại, quá ' + LATE_DAYS + ' ngày.';
+
+        // Simulation targets the first actionable row.
+        var target = m[0];
+        $('#sim-box').hidden = !target;
+        if (target) $('#sim-text').textContent = 'Giả lập người gửi "' + target.request.name + '" vừa gửi phiên bản ' + (target.request.version + 1) + '. Dòng v' + target.request.version + ' của bạn sẽ hết hiệu lực.';
+        return m.length + d.length + l.length + stale.length;
+      }
+
+      var autoEmpty = false;
+      UI.render(function (ctx) {
+        var total = render(ctx);
+        // Hidden third tab for other roles: fall back to the first tab.
+        if (ctx.role !== 'admin' && ctx.role !== 'coordinator' && $('#t-late').getAttribute('aria-selected') === 'true') $('#t-mine').click();
+        if (!total && UI.getState() === 'data') { autoEmpty = true; UI.setState('empty'); }
+        else if (total && autoEmpty && UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+      });
+
+      // New version arrives: decisions on the old version go stale, pending gates move to the new version (BRD 6.3).
+      $('#sim-new-version').addEventListener('click', function () {
+        var ctx = { role: document.body.dataset.role, user: D.currentUser() };
+        var a = mine(ctx)[0];
+        if (!a) return;
+        var rq = a.request, old = rq.version, next = old + 1, at = D.TODAY + 'T' + new Date().toTimeString().slice(0, 5);
+        staleRows.push({ role: ctx.role, request: rq, key: a.gate.key, v: old });
+        D.liveGates(rq).forEach(function (g) {
+          if (g.state === 'approved') { g.state = 'stale'; rq.gates.push({ key: g.key, assigneeId: g.assigneeId, state: 'pending', v: next }); }
+          else if (g.state === 'pending') g.v = next;
+        });
+        rq.version = next; rq.status = 'in_review';
+        rq.versions.push({ v: next, at: at, by: rq.requesterId, summary: 'Sĩ số ' + rq.headcount + ' → ' + (rq.headcount + 20) });
+        rq.headcount += 20;
+        D.audit.unshift({ id: 'au-' + Date.now(), at: at, actorId: rq.requesterId, action: 'request.resubmit', target: rq.id, version: next, detail: 'Gửi phiên bản ' + next + '; quyết định trên bản ' + old + ' hết hiệu lực' });
+        render(ctx); UI.refresh(); UI.renderChrome();
+        UI.toast('"' + rq.name + '" có phiên bản ' + next + '. Dòng v' + old + ' đã hết hiệu lực, dòng mới chờ bạn duyệt.', 'warning');
+      });
+    })();
+  </script>
+</body>
+</html>

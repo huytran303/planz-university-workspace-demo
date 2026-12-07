@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Danh sách đơn vị · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body data-screen="s05">
+
+  <div class="page" data-state-root data-skeleton="table">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="building"></span>
+        <div>
+          <h1 class="page-title">Đơn vị</h1>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+      <div class="page-header__actions">
+        <button type="button" class="btn" data-roles="admin" data-open-modal="m-create"><span data-icon="plus"></span>Tạo đơn vị</button>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack" id="scope">
+      <div class="toolbar">
+        <div class="toolbar__filters">
+          <div class="toolbar__filters" data-filter="status" role="group" aria-label="Lọc theo trạng thái" id="status-pills"></div>
+          <label class="sr-only" for="f-type">Loại đơn vị</label>
+          <select class="pill" id="f-type" data-filter="type"></select>
+        </div>
+        <label class="search"><span class="sr-only">Tìm đơn vị</span><span data-icon="search"></span><input type="search" data-search placeholder="Tìm theo tên đơn vị"></label>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th scope="col" class="col-title">Tên đơn vị</th><th scope="col">Loại</th><th scope="col">Advisor</th><th scope="col" class="col-num">Yêu cầu đang mở</th><th scope="col">Trạng thái</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="table-foot">
+        <p class="text-xs muted" id="foot-note"></p>
+        <div data-pagination></div>
+      </div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="building"></span></div>
+        <p class="state-block__title" id="empty-title">Chưa có đơn vị nào</p>
+        <p class="state-block__text" id="empty-text"></p>
+        <button type="button" class="btn" data-roles="admin" data-open-modal="m-create"><span data-icon="plus"></span>Tạo đơn vị</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick create (S05 "Tạo nhanh"): name, type, Advisor -->
+  <div class="overlay" id="m-create" role="dialog" aria-modal="true" aria-labelledby="m-create-t" hidden>
+    <form class="modal form" id="f-create" novalidate>
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-create-t">Tạo đơn vị</h2><p class="modal__desc">Tên không trùng trong workspace. Mô tả và thành viên Requester bổ sung sau ở hồ sơ đơn vị.</p></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <div class="field" id="fld-name">
+        <label class="label" for="c-name">Tên đơn vị<span class="req" aria-hidden="true">*</span></label>
+        <input class="input" id="c-name" autocomplete="off" placeholder="Ví dụ: CLB Guitar" aria-describedby="c-name-e">
+        <p class="error-text" id="c-name-e" role="alert" hidden></p>
+      </div>
+      <div class="field" id="fld-type">
+        <label class="label" for="c-type">Loại<span class="req" aria-hidden="true">*</span></label>
+        <select class="select" id="c-type" aria-describedby="c-type-e"></select>
+        <p class="error-text" id="c-type-e" role="alert" hidden></p>
+      </div>
+      <div class="field" id="fld-adv">
+        <label class="label" for="c-adv">Advisor</label>
+        <select class="select" id="c-adv" aria-describedby="c-adv-h c-adv-e"></select>
+        <p class="hint" id="c-adv-h">Advisor phải là thành viên workspace. Để trống nếu chưa có; đơn vị chưa có Advisor thì chưa gửi được yêu cầu.</p>
+        <p class="error-text" id="c-adv-e" role="alert" hidden></p>
+      </div>
+      <div class="modal__foot">
+        <button type="button" class="btn btn--outline" data-close-modal>Hủy</button>
+        <button type="submit" class="btn" id="c-submit">Tạo đơn vị</button>
+      </div>
+    </form>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+      var OPEN = ['submitted', 'in_review', 'approved'];
+      var SEE_ALL = ['admin', 'coordinator', 'orgowner'];      // S05: others only see Units they belong to or advise
+      var PILLS = [['Tất cả', '', true], ['Đang hoạt động', 'active'], ['Ngừng hoạt động', 'inactive'], ['Chưa có Advisor', 'noadvisor']];
+      var table = null, autoEmpty = false;
+
+      function visibleUnits(role, user) {
+        if (SEE_ALL.indexOf(role) !== -1) return D.units.slice();
+        return D.units.filter(function (u) { return u.advisorId === user.id || u.requesterIds.indexOf(user.id) !== -1 || user.unitIds.indexOf(u.id) !== -1; });
+      }
+      function openCount(u) { return D.requests.filter(function (r) { return r.unitId === u.id && OPEN.indexOf(r.status) !== -1; }).length; }
+      function members() { return D.people.filter(function (p) { return p.invite === 'accepted' && !p.external; }); }
+
+      function renderRows(ctx) {
+        var list = visibleUnits(ctx.role, ctx.user).sort(function (a, b) { return a.status === b.status ? a.name.localeCompare(b.name, 'vi') : (a.status === 'active' ? -1 : 1); });
+        $('#status-pills').innerHTML = PILLS.map(function (p) {
+          var n = list.filter(function (u) { return !p[1] || u.status === p[1] || (p[1] === 'noadvisor' && !u.advisorId); }).length;
+          return '<button type="button" class="pill' + (p[2] ? ' is-active' : '') + '" data-value="' + p[1] + '"' + (p[2] ? ' data-default' : '') + ' aria-pressed="' + !!p[2] + '">' + p[0] + '<span class="pill__count">' + n + '</span></button>';
+        }).join('');
+        $('#rows').innerHTML = list.map(function (u) {
+          var n = openCount(u);
+          return '<tr data-row tabindex="0" class="is-clickable' + (u.status === 'inactive' ? ' is-muted' : '') + '" data-href="s06-unit-detail.html?id=' + u.id + '"' +
+            ' data-f-status="' + u.status + (u.advisorId ? '' : ' noadvisor') + '" data-f-type="' + u.type + '" data-search="' + esc(u.name) + '">' +
+            '<td><div class="cell-title">' + esc(u.name) + '</div>' + (u.description ? '<div class="cell-sub">' + esc(u.description) + '</div>' : '') + '</td>' +
+            '<td>' + D.labels.unitType[u.type] + '</td>' +
+            '<td>' + (u.advisorId ? D.personChip(u.advisorId) : '<span class="badge badge--warning">Chưa có Advisor</span>') + '</td>' +
+            '<td class="num">' + (n || '<span class="muted">0</span>') + '</td>' +
+            '<td>' + D.badge('unit', u.status) + '</td></tr>';
+        }).join('');
+        $('#subtitle').textContent = SEE_ALL.indexOf(ctx.role) !== -1
+          ? list.length + ' đơn vị trong workspace ' + D.workspace.name
+          : list.length + ' đơn vị bạn thuộc về hoặc làm Advisor';
+        return list;
+      }
+
+      UI.render(function (ctx) {
+        $('#f-type').innerHTML = '<option value="">Mọi loại</option>' + Object.keys(D.labels.unitType).map(function (k) { return '<option value="' + k + '">' + D.labels.unitType[k] + '</option>'; }).join('');
+        var list = renderRows(ctx);
+        $('#foot-note').textContent = 'Đơn vị ngừng hoạt động vẫn giữ các yêu cầu cũ; chỉ không gửi được yêu cầu mới. Yêu cầu đang mở gồm Đã gửi, Đang duyệt, Đã duyệt.';
+        if (!table) table = UI.bindTable('#scope', { pageSize: 10 });
+        else table.reset();
+
+        var admin = ctx.role === 'admin';
+        $('#empty-title').textContent = admin ? 'Chưa có đơn vị nào' : 'Bạn chưa được gán đơn vị nào';
+        $('#empty-text').textContent = admin
+          ? 'Tạo khoa, câu lạc bộ, đoàn hoặc ban để các đơn vị gửi yêu cầu tổ chức sự kiện.'
+          : 'Bạn chỉ xem được đơn vị mình thuộc về hoặc làm Advisor. Liên hệ Workspace Admin nếu bạn cần được thêm vào một đơn vị.';
+        if (!list.length && UI.getState() === 'data') { autoEmpty = true; UI.setState('empty'); }
+        else if (list.length && autoEmpty && UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+      });
+
+      // ---------------- Quick create ----------------
+      function fillCreate() {
+        var invited = D.pendingInvites.filter(function (i) { return i.status === 'pending'; }).map(function (i) { return i.email; })
+          .concat(D.people.filter(function (p) { return p.invite !== 'accepted'; }).map(function (p) { return p.email; }));
+        $('#c-name').value = '';
+        $('#c-type').innerHTML = '<option value="">Chọn loại</option>' + Object.keys(D.labels.unitType).map(function (k) { return '<option value="' + k + '">' + D.labels.unitType[k] + '</option>'; }).join('');
+        $('#c-adv').innerHTML = '<option value="">Chưa gán Advisor</option><optgroup label="Thành viên workspace">' +
+          members().map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + ' · ' + esc(p.title) + '</option>'; }).join('') + '</optgroup>' +
+          '<optgroup label="Đã mời, chưa chấp nhận">' + invited.map(function (e) { return '<option value="invite:' + esc(e) + '">' + esc(e) + '</option>'; }).join('') + '</optgroup>';
+        ['name', 'type', 'adv'].forEach(function (k) { setErr(k, ''); });
+      }
+      function setErr(k, msg) {
+        var f = $('#fld-' + k), e = $('#c-' + k + '-e'), input = $('#c-' + k);
+        f.classList.toggle('has-error', !!msg); input.setAttribute('aria-invalid', String(!!msg));
+        e.hidden = !msg; e.innerHTML = msg ? UI.icon('alert-triangle') + esc(msg) : '';
+      }
+      function validate() {
+        var name = $('#c-name').value.trim(), type = $('#c-type').value, adv = $('#c-adv').value, ok = true;
+        var dup = name && D.units.filter(function (u) { return UI.norm(u.name).trim() === UI.norm(name); })[0];
+        setErr('name', !name ? 'Nhập tên đơn vị.' : dup ? 'Tên này đã có trong workspace (' + dup.name + '). Đặt tên khác.' : '');
+        setErr('type', type ? '' : 'Chọn loại đơn vị.');
+        setErr('adv', adv.indexOf('invite:') === 0 ? 'Advisor phải là thành viên workspace. ' + adv.slice(7) + ' chưa chấp nhận lời mời.' : '');
+        ok = !$('#f-create .has-error');
+        return ok;
+      }
+      document.addEventListener('click', function (e) { if (e.target.closest('[data-open-modal="m-create"]')) fillCreate(); }, true);
+      $('#c-adv').addEventListener('change', validate);
+      $('#c-name').addEventListener('input', function () { if ($('#fld-name').classList.contains('has-error')) validate(); });
+      $('#f-create').addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!validate()) { var bad = $('#f-create .has-error .input, #f-create .has-error .select'); if (bad) bad.focus(); return; }
+        var btn = $('#c-submit'), user = D.currentUser();
+        UI.setLoading(btn, true);
+        setTimeout(function () {
+          var adv = $('#c-adv').value || null, n = D.units.length + 1;
+          var u = { id: 'u' + (n < 10 ? '0' : '') + n, name: $('#c-name').value.trim(), type: $('#c-type').value, status: 'active', advisorId: adv, requesterIds: [], description: '',
+            advisorHistory: adv ? [{ at: D.TODAY, from: null, to: adv, by: user.id }] : [] };
+          D.units.push(u);
+          UI.setLoading(btn, false); UI.closeModal('m-create');
+          renderRows({ role: document.body.dataset.role, user: user }); table.reset(); UI.refresh();
+          UI.toast('Đã tạo ' + u.name + (adv ? '' : '. Gán Advisor trước khi đơn vị gửi yêu cầu.'), adv ? 'success' : 'info');
+        }, 500);
+      });
+    })();
+  </script>
+</body>
+</html>

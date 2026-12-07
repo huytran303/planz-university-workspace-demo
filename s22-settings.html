@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thiết lập workspace · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .settings { max-width: 960px; }
+    .gate-row { display: grid; grid-template-columns: 180px minmax(0, 1fr) auto; gap: 16px; align-items: start; padding: 14px 0; border-top: 1px solid var(--color-stroke1-app); }
+    .gate-row:first-child { border-top: 0; padding-top: 0; }
+    .gate-row__name { font-weight: 600; font-size: 14px; }
+    .risk-config { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 20px; margin-top: 12px; }
+    .role-pick { display: flex; flex-wrap: wrap; gap: 10px 20px; margin-top: 10px; }
+    .consequence { margin: 8px 0 0; padding-left: 18px; font-size: 13px; }
+    .sticky-actions { position: sticky; bottom: var(--demobar-h); z-index: 2; background: #fff; padding: 12px 0; border-top: 1px solid var(--color-stroke1-app); }
+  </style>
+</head>
+<body data-screen="s22">
+
+  <div class="page" data-state-root data-skeleton="detail">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="settings"></span>
+        <div>
+          <h1 class="page-title">Thiết lập workspace</h1>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack settings">
+      <div id="banners" class="stack stack--sm"></div>
+
+      <!-- General -->
+      <section class="card card--flat" aria-labelledby="gen-h">
+        <div class="card__head"><h2 class="card__title" id="gen-h"><span data-icon="building"></span>Thông tin workspace</h2></div>
+        <div class="form-grid">
+          <div class="field" id="s-name-f">
+            <label class="label" for="s-name">Tên workspace<span class="req" aria-hidden="true">*</span></label>
+            <input class="input" id="s-name" maxlength="80" aria-describedby="s-name-e">
+            <p class="error-text" id="s-name-e" role="alert" hidden><span data-icon="alert-triangle"></span>Nhập tên workspace.</p>
+          </div>
+          <div class="field">
+            <label class="label" for="s-year">Năm học đang mở</label>
+            <input class="input" id="s-year" readonly>
+            <p class="hint">Mở năm học mới và khóa quỹ năm cũ ở <a class="link" href="s20-fund.html">Quỹ workspace</a>.</p>
+          </div>
+          <div class="field" id="s-cur-f">
+            <label class="label" for="s-currency">Tiền tệ</label>
+            <select class="select" id="s-currency"><option value="VND">VND · Việt Nam đồng</option><option value="USD">USD · Đô la Mỹ</option></select>
+            <p class="hint" id="s-currency-h"></p>
+          </div>
+          <fieldset class="field">
+            <legend class="label">Trạng thái</legend>
+            <div class="segmented" id="s-status"><label><input type="radio" name="s-status" value="active"><span>Active</span></label><label><input type="radio" name="s-status" value="suspended"><span>Suspended</span></label></div>
+            <p class="hint">Suspended: không gửi được yêu cầu mới, không cấp Event mới. Event đang chạy vẫn sửa được, dữ liệu cũ vẫn đọc được. Đổi trạng thái cần xác nhận và có hiệu lực ngay.</p>
+          </fieldset>
+        </div>
+      </section>
+
+      <!-- Gates -->
+      <section class="card card--flat" aria-labelledby="gate-h">
+        <div class="card__head"><h2 class="card__title" id="gate-h"><span data-icon="badge-check"></span>Cổng duyệt</h2><span class="card__subtitle">Cổng sinh ra từ dữ liệu của yêu cầu, không có công thức tự nhập</span></div>
+        <div id="gates"></div>
+      </section>
+
+      <!-- Self approval -->
+      <section class="card card--flat" aria-labelledby="self-h">
+        <div class="card__head"><h2 class="card__title" id="self-h"><span data-icon="shield"></span>Policy tự duyệt</h2></div>
+        <label class="switch"><input type="checkbox" id="s-self"><span class="switch__track"></span>Cho phép người gửi tự duyệt cổng của chính mình</label>
+        <p class="hint" style="margin-top:6px">Mặc định cấm. Có thể mở cho từng vai trò, ví dụ Advisor kiêm người gửi của đơn vị. Khi mở, audit vẫn ghi người duyệt chính là người gửi.</p>
+        <div id="s-self-roles" hidden>
+          <div class="role-pick" id="s-self-list" role="group" aria-label="Vai trò được tự duyệt"></div>
+          <p class="error-text" id="s-self-e" role="alert" hidden><span data-icon="alert-triangle"></span>Chọn ít nhất một vai trò, hoặc tắt tự duyệt.</p>
+        </div>
+      </section>
+
+      <!-- Exceptional Event + report threshold -->
+      <div class="grid grid--2">
+        <section class="card card--flat" aria-labelledby="exc-h">
+          <div class="card__head"><h2 class="card__title" id="exc-h"><span data-icon="flag"></span>Tạo Event ngoại lệ</h2></div>
+          <label class="switch"><input type="checkbox" id="s-exc"><span class="switch__track"></span><span id="s-exc-label"></span></label>
+          <p class="hint" style="margin-top:6px">Khi bật, Workspace Admin tạo được Event không qua yêu cầu ở <a class="link" href="s10-events.html">Danh sách Event</a>. Bắt buộc có lý do, vẫn trừ quota gói và được ghi audit.</p>
+        </section>
+        <section class="card card--flat" aria-labelledby="thr-h">
+          <div class="card__head"><h2 class="card__title" id="thr-h"><span data-icon="bar-chart"></span>Mốc cảnh báo báo cáo</h2></div>
+          <div class="field" id="s-thr-f">
+            <label class="label" for="s-thr">Available dưới (% hạn mức)<span class="req" aria-hidden="true">*</span></label>
+            <div class="input-affix" style="max-width:160px"><input class="input num" id="s-thr" inputmode="numeric" aria-describedby="s-thr-h s-thr-e"><span class="input-affix__suffix">%</span></div>
+            <p class="hint" id="s-thr-h">Báo cáo liệt kê Event có Available dưới mốc này. Mặc định 10%.</p>
+            <p class="error-text" id="s-thr-e" role="alert" hidden><span data-icon="alert-triangle"></span>Nhập số nguyên từ 1 đến 50.</p>
+          </div>
+        </section>
+      </div>
+
+      <div class="form-actions sticky-actions">
+        <span class="text-sm muted" id="dirty-note" style="margin-right:auto"></span>
+        <button type="button" class="btn btn--outline" id="btn-reset">Hủy thay đổi</button>
+        <button type="button" class="btn" id="btn-save"><span data-icon="check"></span>Lưu thiết lập</button>
+      </div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="settings"></span></div>
+        <p class="state-block__title">Workspace chưa được thiết lập</p>
+        <p class="state-block__text">Cần tên workspace, năm học, tiền tệ và một Org Owner trước khi nhận yêu cầu.</p>
+        <a class="btn" href="s36-setup-wizard.html"><span data-icon="arrow-right"></span>Bắt đầu thiết lập</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$, $$ = UI.$$, W = D.workspace, P = W.policy;
+      var RISK_CONDITIONS = [['overnight', 'Qua đêm'], ['external_guests', 'Có khách ngoài trường'], ['public', 'Mở công chúng']];
+      var SELF_ROLES = ['advisor', 'coordinator', 'finance', 'facilities', 'approver'];
+      var draft = null;
+
+      function nowIso() { var d = new Date(); return D.TODAY + 'T' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+      function roleLabel(id) { var r = D.byId(D.roles, id); return r ? r.label : id; }
+      function snapshot() {
+        return { name: W.name, currency: W.currency, riskGate: P.riskGate, riskConditions: P.riskConditions.slice(), riskApproverId: P.riskApproverId,
+          selfApprovalRoles: (P.selfApprovalRoles || []).slice(), exceptionEvent: P.exceptionEvent, threshold: P.lowAvailableWarningPct };
+      }
+      function expenseCount() { return D.expenses.filter(function (x) { return x.status !== 'void'; }).length; }
+      function audit(action, detail, reason) { D.audit.unshift({ id: 'au-' + Date.now() + Math.random(), at: nowIso(), actorId: D.currentUser().id, action: action, target: W.id, version: null, detail: detail, reason: reason }); }
+
+      // ---------------- Render from draft ----------------
+      function renderBanners() {
+        $('#banners').innerHTML = W.status === 'suspended'
+          ? '<div class="alert alert--danger" role="status"><span data-icon="circle-x"></span><div><p class="alert__title">Workspace đang Suspended</p><p>Không gửi được yêu cầu mới, không cấp Event mới. Event đang chạy vẫn sửa được. Dữ liệu cũ vẫn đọc được với người còn quyền xem.</p></div></div>' : '';
+        $('#subtitle').innerHTML = esc(W.name) + ' · ' + esc(D.org.name) + ' · ' + D.badge('workspace', W.status, 'badge--sm');
+      }
+      function renderGeneral() {
+        var n = expenseCount();
+        $('#s-name').value = draft.name;
+        $('#s-year').value = W.academicYear;
+        $('#s-currency').value = draft.currency;
+        $('#s-currency').disabled = n > 0;
+        $('#s-currency-h').textContent = n > 0 ? 'Đã có ' + n + ' expense trong workspace nên tiền tệ bị khóa. Chỉ sửa được khi chưa có expense.' : 'Chỉ sửa được khi chưa có expense.';
+        $$('input[name=s-status]').forEach(function (r) { r.checked = r.value === W.status; });
+      }
+      function renderGates() {
+        var approvers = D.people.filter(function (p) { return p.invite === 'accepted' && !p.external; });
+        var fixed = function (key, desc) {
+          return '<div class="gate-row"><div class="gate-row__name">Cổng ' + D.labels.gate[key] + '</div><div class="text-sm">' + desc + '<p class="hint" style="margin-top:4px">Người duyệt: ' + D.labels.gateApprover[key] + '</p></div>' +
+            '<label class="switch"><input type="checkbox" checked disabled aria-describedby="g-' + key + '-why"><span class="switch__track"></span><span class="text-sm" id="g-' + key + '-why">Luôn bật</span></label></div>';
+        };
+        var auto = function (key, desc) {
+          return '<div class="gate-row"><div class="gate-row__name">Cổng ' + D.labels.gate[key] + '</div><div class="text-sm">' + desc + '<p class="hint" style="margin-top:4px">Người duyệt: ' + D.labels.gateApprover[key] + '</p></div><span class="badge badge--info">Tự động</span></div>';
+        };
+        $('#gates').innerHTML =
+          fixed('unit', 'Advisor của đơn vị xác nhận nội dung. Không tắt được.') +
+          fixed('coord', 'Coordinator hoặc Workspace Admin xem lịch và nguồn lực chung. Không tắt được.') +
+          auto('fund', 'Bật khi nguồn tiền là quỹ trường và ngân sách đề nghị lớn hơn 0.') +
+          auto('facility', 'Bật khi yêu cầu chọn chỗ nội bộ.') +
+          '<div class="gate-row"><div class="gate-row__name">Cổng Rủi ro</div><div>' +
+            '<p class="text-sm">Bật khi yêu cầu có ít nhất một điều kiện được chọn bên dưới.</p>' +
+            '<div class="risk-config" id="risk-config"' + (draft.riskGate ? '' : ' hidden') + '>' +
+              '<fieldset class="field" id="s-cond-f"><legend class="label">Điều kiện<span class="req" aria-hidden="true">*</span></legend><div class="choice-list">' +
+                RISK_CONDITIONS.map(function (c) { return '<label class="choice"><input type="checkbox" name="s-cond" value="' + c[0] + '"' + (draft.riskConditions.indexOf(c[0]) !== -1 ? ' checked' : '') + '>' + c[1] + '</label>'; }).join('') +
+              '</div><p class="error-text" id="s-cond-e" role="alert" hidden><span data-icon="alert-triangle"></span>Chọn ít nhất một điều kiện, hoặc tắt cổng Rủi ro.</p></fieldset>' +
+              '<div class="field" id="s-appr-f"><label class="label" for="s-appr">Approver được gán<span class="req" aria-hidden="true">*</span></label><select class="select" id="s-appr" aria-describedby="s-appr-e"><option value="">Chọn người duyệt</option>' +
+                approvers.map(function (p) { return '<option value="' + p.id + '"' + (p.id === draft.riskApproverId ? ' selected' : '') + '>' + esc(p.name) + ' · ' + roleLabel(p.wsRoles[0]) + '</option>'; }).join('') +
+              '</select><p class="hint">Chưa có người duyệt thì cổng không qua được và Workspace Admin được cảnh báo.</p><p class="error-text" id="s-appr-e" role="alert" hidden><span data-icon="alert-triangle"></span>Chọn Approver cho cổng Rủi ro.</p></div>' +
+            '</div>' +
+            (draft.riskGate ? '' : '<p class="hint" style="margin-top:6px">Đang tắt: yêu cầu không sinh cổng Rủi ro.</p>') +
+          '</div><label class="switch"><input type="checkbox" id="s-risk"' + (draft.riskGate ? ' checked' : '') + '><span class="switch__track"></span><span class="text-sm">' + (draft.riskGate ? 'Bật' : 'Tắt') + '</span></label></div>';
+      }
+      function renderSelf() {
+        var on = draft.selfApprovalRoles.length > 0;
+        $('#s-self').checked = on;
+        $('#s-self-roles').hidden = !on;
+        $('#s-self-list').innerHTML = SELF_ROLES.map(function (r) { return '<label class="choice"><input type="checkbox" name="s-self-role" value="' + r + '"' + (draft.selfApprovalRoles.indexOf(r) !== -1 ? ' checked' : '') + '>' + roleLabel(r) + '</label>'; }).join('');
+      }
+      function renderOther() {
+        $('#s-exc').checked = draft.exceptionEvent;
+        $('#s-exc-label').textContent = draft.exceptionEvent ? 'Đang bật' : 'Đang tắt';
+        $('#s-thr').value = draft.threshold;
+      }
+      function renderAll() { renderBanners(); renderGeneral(); renderGates(); renderSelf(); renderOther(); clearErrors(); syncDirty(); UI.refresh(); }
+
+      // ---------------- Read form into draft, dirty state ----------------
+      function readForm() {
+        draft.name = $('#s-name').value;
+        draft.currency = $('#s-currency').value;
+        if (draft.riskGate) {
+          draft.riskConditions = $$('input[name=s-cond]:checked').map(function (i) { return i.value; });
+          draft.riskApproverId = $('#s-appr').value || null;
+        }
+        draft.selfApprovalRoles = $('#s-self').checked ? $$('input[name=s-self-role]:checked').map(function (i) { return i.value; }) : [];
+        draft.exceptionEvent = $('#s-exc').checked;
+        draft.threshold = $('#s-thr').value;
+      }
+      function changes() {
+        var base = snapshot(), out = [];
+        if (draft.name.trim() !== base.name) out.push('tên workspace');
+        if (draft.currency !== base.currency) out.push('tiền tệ');
+        if (draft.riskGate !== base.riskGate || (draft.riskGate && (draft.riskConditions.join() !== base.riskConditions.join() || draft.riskApproverId !== base.riskApproverId))) out.push('cổng Rủi ro');
+        if (draft.selfApprovalRoles.join() !== base.selfApprovalRoles.join() || ($('#s-self').checked && !draft.selfApprovalRoles.length)) out.push('policy tự duyệt');
+        if (draft.exceptionEvent !== base.exceptionEvent) out.push('Event ngoại lệ');
+        if (String(draft.threshold) !== String(base.threshold)) out.push('mốc cảnh báo');
+        return out;
+      }
+      function syncDirty() {
+        var c = changes();
+        $('#dirty-note').textContent = c.length ? 'Chưa lưu: ' + c.join(', ') + '.' : 'Không có thay đổi chưa lưu.';
+        UI.setDisabled($('#btn-save'), c.length ? null : 'Chưa có thay đổi để lưu.');
+        UI.setDisabled($('#btn-reset'), c.length ? null : 'Chưa có thay đổi để hủy.');
+      }
+      function setErr(id, on) {
+        var f = $('#' + id + '-f'), e = $('#' + id + '-e'), input = $('#' + id);
+        if (!f) return;
+        f.classList.toggle('has-error', on); e.hidden = !on;
+        if (input) input.setAttribute('aria-invalid', String(on));
+      }
+      function clearErrors() { ['s-name', 's-cond', 's-appr', 's-thr'].forEach(function (id) { setErr(id, false); }); $('#s-self-e').hidden = true; }
+      function validate() {
+        var errs = [];
+        if (!draft.name.trim()) errs.push('s-name');
+        if (draft.riskGate && !draft.riskConditions.length) errs.push('s-cond');
+        if (draft.riskGate && !draft.riskApproverId) errs.push('s-appr');
+        var t = String(draft.threshold).trim();
+        if (!/^\d+$/.test(t) || +t < 1 || +t > 50) errs.push('s-thr');
+        var selfBad = $('#s-self').checked && !draft.selfApprovalRoles.length;
+        clearErrors();
+        errs.forEach(function (id) { setErr(id, true); });
+        $('#s-self-e').hidden = !selfBad;
+        if (selfBad) errs.push('s-self');
+        return errs;
+      }
+
+      UI.render(function () { draft = snapshot(); renderAll(); });
+
+      // ---------------- Events ----------------
+      var settings = $('[data-state-view="data"]');
+      settings.addEventListener('input', function (e) {
+        if (e.target.name === 's-status') return;
+        readForm();
+        if (e.target.closest('.has-error')) validate();
+        syncDirty();
+      });
+      settings.addEventListener('change', function (e) {
+        var t = e.target;
+        if (t.name === 's-status') { changeStatus(t.value); return; }
+        if (t.id === 's-risk') { readForm(); draft.riskGate = t.checked; if (draft.riskGate && !draft.riskConditions.length) draft.riskConditions = RISK_CONDITIONS.map(function (c) { return c[0]; }); renderGates(); UI.refresh($('#gates')); }
+        if (t.id === 's-self') { $('#s-self-roles').hidden = !t.checked; if (!t.checked) $$('input[name=s-self-role]').forEach(function (i) { i.checked = false; }); }
+        readForm();
+        if (settings.querySelector('.has-error') || !$('#s-self-e').hidden) validate();
+        syncDirty();
+      });
+
+      function changeStatus(next) {
+        if (next === W.status) return;
+        var toSusp = next === 'suspended';
+        UI.confirm(toSusp
+          ? { title: 'Chuyển workspace sang Suspended?', danger: true, requireReason: true, reasonLabel: 'Lý do', reasonPlaceholder: 'Ví dụ: Tạm dừng nhận sự kiện trong kỳ thi', confirmText: 'Chuyển sang Suspended', cancelText: 'Giữ Active',
+              body: 'Hệ quả có hiệu lực ngay:</p><ul class="consequence"><li>Không gửi được yêu cầu mới.</li><li>Không cấp được Event mới, kể cả yêu cầu đã duyệt.</li><li>Event đang chạy vẫn sửa được.</li><li>Dữ liệu cũ vẫn đọc được với người còn quyền xem.</li></ul><p class="modal__desc">' }
+          : { title: 'Mở lại workspace?', body: 'Workspace về Active: đơn vị gửi được yêu cầu và Coordinator cấp được Event trở lại.', confirmText: 'Chuyển sang Active', icon: 'circle-check' }
+        ).then(function (r) {
+          if (!r.ok) { $$('input[name=s-status]').forEach(function (i) { i.checked = i.value === W.status; }); return; }
+          W.status = next;
+          audit('workspace.status', 'Đổi trạng thái workspace sang ' + (toSusp ? 'Suspended' : 'Active'), r.reason || undefined);
+          renderBanners(); UI.refresh(); UI.renderChrome();
+          UI.toast(toSusp ? 'Workspace đã chuyển sang Suspended. Không gửi yêu cầu, không cấp Event mới.' : 'Workspace đã về Active.', toSusp ? 'warning' : 'success');
+        });
+      }
+
+      $('#btn-reset').addEventListener('click', function () { if (this.disabled) return; draft = snapshot(); renderAll(); UI.toast('Đã hủy các thay đổi chưa lưu.', 'info'); });
+      $('#btn-save').addEventListener('click', function () {
+        if (this.disabled) return;
+        readForm();
+        var errs = validate();
+        if (errs.length) { var n = $('#' + errs[0]) || $('#' + errs[0] + '-f input'); if (n) n.focus(); UI.toast('Kiểm tra lại các ô được đánh dấu.', 'error'); return; }
+        var c = changes(), btn = this, base = snapshot();
+        UI.setLoading(btn, true);
+        setTimeout(function () {
+          UI.setLoading(btn, false);
+          W.name = draft.name.trim(); W.currency = draft.currency;
+          P.riskGate = draft.riskGate; P.riskConditions = draft.riskConditions.slice(); P.riskApproverId = draft.riskApproverId;
+          P.selfApprovalRoles = draft.selfApprovalRoles.slice(); P.selfApproval = P.selfApprovalRoles.length > 0;
+          P.exceptionEvent = draft.exceptionEvent; P.lowAvailableWarningPct = +draft.threshold;
+          audit('settings.update', 'Cập nhật thiết lập: ' + c.join(', '));
+          if (draft.selfApprovalRoles.join() !== base.selfApprovalRoles.join()) audit('settings.self_approval', P.selfApproval ? 'Mở tự duyệt cho ' + P.selfApprovalRoles.map(roleLabel).join(', ') : 'Cấm tự duyệt cho mọi vai trò');
+          draft = snapshot(); renderAll(); UI.renderChrome();
+          UI.toast('Đã lưu thiết lập: ' + c.join(', ') + '.', 'success');
+        }, 500);
+      });
+    })();
+  </script>
+</body>
+</html>

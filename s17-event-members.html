@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thành viên Event · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .perm-chips { display: flex; flex-wrap: wrap; gap: 4px; max-width: 300px; }
+    .row-actions { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
+    .perm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; }
+    .perm-level { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; align-items: center; }
+    .perm-level .segmented { justify-self: start; }
+    .online-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--color-brand-green-app); margin-right: 6px; }
+  </style>
+</head>
+<body data-screen="s17" data-event="ev-01">
+
+  <div class="page" data-state-root data-skeleton="table">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="users"></span>
+        <div>
+          <h2 class="page-title">Thành viên Event</h2>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+      <div class="page-header__actions" id="head-actions"></div>
+    </div>
+
+    <div data-state-view="data" class="stack" id="scope">
+      <div id="note"></div>
+      <div class="toolbar">
+        <div class="toolbar__filters" data-filter="invite" role="group" aria-label="Lọc theo lời mời" id="invite-pills"></div>
+        <label class="search"><span class="sr-only">Tìm thành viên</span><span data-icon="search"></span><input type="search" data-search placeholder="Tìm theo tên hoặc email"></label>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr id="thead-row"></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="table-foot">
+        <p class="text-xs muted" id="foot-note"></p>
+        <div data-pagination></div>
+      </div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="users"></span></div>
+        <p class="state-block__title">Event chưa có thành viên</p>
+        <p class="state-block__text">Mời thành viên workspace vào ban tổ chức rồi cấp quyền theo từng nhóm.</p>
+        <button type="button" class="btn" data-action="invite" id="btn-invite-empty"><span data-icon="plus"></span>Mời thành viên</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Invite -->
+  <div class="overlay" id="m-invite" role="dialog" aria-modal="true" aria-labelledby="m-invite-t" hidden>
+    <div class="modal">
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-invite-t">Mời thành viên vào Event</h2><p class="modal__desc">Chỉ mời được người đã là thành viên workspace. Người được mời nhận quyền mặc định, Owner sửa lại sau.</p></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <div class="field" id="f-inv">
+        <label class="label" for="inv-person">Thành viên workspace<span class="req" aria-hidden="true">*</span></label>
+        <select class="select" id="inv-person" aria-describedby="inv-e"></select>
+        <p class="error-text" id="inv-e" role="alert" hidden><span data-icon="alert-triangle"></span>Chọn người cần mời.</p>
+        <p class="hint">Quyền mặc định: Tasks, Milestones, Files, Schedule. Không có quyền Finance, Landing, League.</p>
+      </div>
+      <div class="modal__foot">
+        <button type="button" class="btn btn--outline" data-close-modal>Hủy</button>
+        <button type="button" class="btn" id="inv-submit"><span data-icon="send"></span>Gửi lời mời</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit permissions -->
+  <div class="overlay" id="m-perms" role="dialog" aria-modal="true" aria-labelledby="m-perms-t" hidden>
+    <div class="modal modal--lg">
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-perms-t">Sửa quyền</h2><p class="modal__desc" id="m-perms-d"></p></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <div class="stack" id="perms-body"></div>
+      <div class="modal__foot">
+        <button type="button" class="btn btn--outline" data-close-modal>Hủy</button>
+        <button type="button" class="btn" id="perms-submit">Lưu quyền</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Change owner -->
+  <div class="overlay" id="m-owner" role="dialog" aria-modal="true" aria-labelledby="m-owner-t" hidden>
+    <div class="modal">
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-owner-t">Đổi Event Owner</h2><p class="modal__desc">Chọn Owner mới trước. Owner hiện tại chuyển thành Member và giữ các quyền đang có.</p></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <div class="field" id="f-own">
+        <label class="label" for="own-person">Owner mới<span class="req" aria-hidden="true">*</span></label>
+        <select class="select" id="own-person" aria-describedby="own-e"></select>
+        <p class="error-text" id="own-e" role="alert" hidden><span data-icon="alert-triangle"></span>Chọn Owner mới.</p>
+        <p class="hint">Chỉ thành viên đã tham gia Event mới nhận được vai trò Owner.</p>
+      </div>
+      <div class="modal__foot">
+        <button type="button" class="btn btn--outline" data-close-modal>Hủy</button>
+        <button type="button" class="btn" id="own-submit">Đổi Owner</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$, L = D.labels;
+      var BOOL_KEYS = ['members', 'tasks', 'milestones', 'files', 'schedule', 'finance_view', 'finance_manage'];
+      var LEVEL_KEYS = ['landing', 'league'];
+      var DEFAULT_PERMS = { members: false, tasks: true, milestones: true, files: true, schedule: true, finance_view: false, finance_manage: false, landing: 'none', league: 'none' };
+      var PILLS = [['Tất cả', '', true], ['Đã tham gia', 'accepted'], ['Chờ chấp nhận', 'pending'], ['Đã thu hồi', 'revoked']];
+      var NOW = D.TODAY + 'T10:00';
+      // Last Active (S17): shown because the User ticket is assumed released. null = never active.
+      var LAST_ACTIVE = { p07: 'online', p08: '2026-12-07T07:15', p09: '2026-12-06T21:40', p13: null, p03: '2026-12-05T16:20' };
+
+      var ev = null, me = null, myMember = null, table = null, autoEmpty = false, editingMember = null;
+
+      function nowIso() { var d = new Date(); return D.TODAY + 'T' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+      function members() { return D.eventMembers.filter(function (m) { return m.eventId === ev.id; }); }
+      function accepted() { return members().filter(function (m) { return m.invite === 'accepted'; }); }
+      function isOwner() { return !!myMember && myMember.role === 'owner'; }
+      function canChangeOwner(role) { return isOwner() || role === 'coordinator'; }
+      // The acting Owner may only grant a Finance right they hold themselves (FR-16).
+      function ownerHas(key) {
+        if (myMember && myMember.perms[key]) return true;
+        return key === 'finance_manage' ? D.can('expense.manage') : D.can('money.view');
+      }
+
+      function lastActive(m) {
+        if (m.invite !== 'accepted') return '<span class="muted">—</span>';
+        if (!(m.personId in LAST_ACTIVE) || LAST_ACTIVE[m.personId] === null) return '<span class="muted">Chưa hoạt động</span>';
+        var v = LAST_ACTIVE[m.personId];
+        if (v === 'online') return '<span class="nowrap"><span class="online-dot" aria-hidden="true"></span>Đang online</span>';
+        var mins = Math.round((Date.parse(NOW) - Date.parse(v)) / 60000);
+        var rel = mins < 60 ? mins + ' phút trước' : mins < 1440 ? Math.round(mins / 60) + ' giờ trước' : Math.round(mins / 1440) + ' ngày trước';
+        return '<span class="nowrap" title="' + D.fmtDateTime(v) + '">' + rel + '</span>';
+      }
+      function permChips(m) {
+        var p = m.perms, out = [];
+        BOOL_KEYS.forEach(function (k) { if (p[k]) out.push(L.eventModules[k]); });
+        LEVEL_KEYS.forEach(function (k) { if (p[k] !== 'none') out.push(L.eventModules[k] + ': ' + L.permLevel[p[k]]); });
+        return out.length ? '<div class="perm-chips">' + out.map(function (c) { return '<span class="chip">' + esc(c) + '</span>'; }).join('') + '</div>' : '<span class="muted">Không có quyền module</span>';
+      }
+
+      function rowHtml(m, manage) {
+        var p = D.person(m.personId), self = m.personId === me.id;
+        var actions = '';
+        if (manage) {
+          if (m.role === 'owner') {
+            actions = '<button type="button" class="btn btn--ghost btn--icon btn--sm" data-owner-remove aria-label="Bỏ ' + esc(p.name) + ' khỏi Event"><span data-icon="trash"></span></button>';
+          } else if (m.invite === 'accepted') {
+            actions = '<button type="button" class="btn btn--outline btn--sm" data-perms="' + m.personId + '"><span data-icon="shield"></span>Sửa quyền</button>' +
+              '<button type="button" class="btn btn--ghost btn--icon btn--sm" data-remove="' + m.personId + '" aria-label="Bỏ ' + esc(p.name) + ' khỏi Event" data-tooltip="Bỏ khỏi Event"><span data-icon="trash"></span></button>';
+          } else if (m.invite === 'pending') {
+            actions = '<button type="button" class="btn btn--outline btn--sm" data-perms="' + m.personId + '"><span data-icon="shield"></span>Sửa quyền</button>' +
+              '<button type="button" class="btn btn--ghost btn--icon btn--sm" data-revoke="' + m.personId + '" aria-label="Thu hồi lời mời của ' + esc(p.name) + '" data-tooltip="Thu hồi lời mời"><span data-icon="x"></span></button>';
+          } else {
+            actions = '<button type="button" class="btn btn--outline btn--sm" data-reinvite="' + m.personId + '"><span data-icon="send"></span>Mời lại</button>';
+          }
+        }
+        return '<tr data-row data-f-invite="' + m.invite + '" data-search="' + esc(p.name + ' ' + p.email) + '"' + (m.invite === 'revoked' ? ' class="is-muted"' : '') + '>' +
+          '<td><div class="row" style="gap:10px">' + D.avatar(m.personId, 'sm') + '<div style="min-width:0"><div class="cell-title">' + esc(p.name) + (self ? ' (bạn)' : '') + '</div><div class="cell-sub">' + esc(p.email) + '</div></div></div></td>' +
+          '<td>' + (m.role === 'owner' ? '<span class="badge badge--accent">Owner</span>' : '<span class="badge badge--neutral">Member</span>') + '</td>' +
+          '<td>' + (m.role === 'owner' ? '<span class="chip">Toàn quyền Event</span>' : permChips(m)) + '</td>' +
+          '<td>' + D.badge('invite', m.invite) + '</td>' +
+          '<td>' + lastActive(m) + '</td>' +
+          (manage ? '<td><div class="row-actions">' + actions + '</div></td>' : '') + '</tr>';
+      }
+
+      function renderAll(ctx) {
+        var list = members().slice().sort(function (a, b) {
+          var o = { owner: 0, member: 1 }, s = { accepted: 0, pending: 1, revoked: 2 };
+          return (s[a.invite] - s[b.invite]) || (o[a.role] - o[b.role]);
+        });
+        var manage = isOwner();
+        var acc = accepted();
+        $('#subtitle').textContent = acc.length + ' đã tham gia · ' + list.filter(function (m) { return m.invite === 'pending'; }).length + ' lời mời đang chờ';
+
+        // Header actions
+        var head = '';
+        if (canChangeOwner(ctx.role)) head += '<button type="button" class="btn btn--outline" data-action="owner"><span data-icon="user"></span>Đổi Owner</button>';
+        if (manage) head += '<button type="button" class="btn" data-action="invite"><span data-icon="plus"></span>Mời thành viên</button>';
+        $('#head-actions').innerHTML = head;
+        $('#btn-invite-empty').hidden = !manage;
+
+        $('#note').innerHTML = manage ? '' : '<div class="alert alert--info"><span data-icon="info"></span><span>' +
+          (ctx.role === 'coordinator' ? 'Coordinator đổi được Owner của Event. Mời, bỏ member và sửa quyền do Event Owner thực hiện.' : 'Chỉ Event Owner mời, bỏ member và sửa quyền trong Event.') + '</span></div>';
+
+        var cols = ['Tên và email', 'Vai trò', 'Nhóm quyền', 'Lời mời', 'Hoạt động gần nhất'];
+        if (manage) cols.push('<span class="sr-only">Thao tác</span>');
+        $('#thead-row').innerHTML = cols.map(function (c, i) { return '<th scope="col"' + (i === 0 ? ' class="col-title"' : '') + '>' + c + '</th>'; }).join('');
+        $('#rows').innerHTML = list.map(function (m) { return rowHtml(m, manage); }).join('');
+        UI.$$('[data-owner-remove]').forEach(function (b) {
+          UI.setDisabled(b, acc.filter(function (m) { return m.role === 'owner'; }).length <= 1 ? 'Không gỡ được Owner cuối của Event. Đổi Owner trước, rồi mới bỏ người này.' : null);
+        });
+        var ownerBtn = $('[data-action="owner"]');
+        if (ownerBtn) UI.setDisabled(ownerBtn, acc.some(function (m) { return m.role !== 'owner'; }) ? null : 'Chưa có member nào đã tham gia Event để nhận vai trò Owner.');
+        $('#foot-note').textContent = manage
+          ? 'Không gỡ được Owner cuối của Event: đổi Owner trước. Lời mời chờ có thể thu hồi; người đã bị bỏ có thể được mời lại.'
+          : 'Hoạt động gần nhất chỉ hiện với người đã tham gia Event.';
+
+        $('#invite-pills').innerHTML = PILLS.map(function (p) {
+          var n = list.filter(function (m) { return !p[1] || m.invite === p[1]; }).length;
+          return '<button type="button" class="pill' + (p[2] ? ' is-active' : '') + '" data-value="' + p[1] + '"' + (p[2] ? ' data-default' : '') + ' aria-pressed="' + !!p[2] + '">' + p[0] + '<span class="pill__count">' + n + '</span></button>';
+        }).join('');
+        if (!table) table = UI.bindTable('#scope', { pageSize: 10, emptyText: 'Không có thành viên khớp bộ lọc.' });
+        else table.reset();
+        if (!list.length && UI.getState() === 'data') { autoEmpty = true; UI.setState('empty'); }
+        else if (list.length && autoEmpty && UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+        UI.refresh();
+      }
+
+      function ctxNow() { return { role: document.body.dataset.role, user: D.currentUser() }; }
+      function rerender() { myMember = D.eventMember(ev.id, me.id); UI.renderChrome(); renderAll(ctxNow()); }
+
+      UI.render(function (ctx) {
+        ev = ctx.event; me = ctx.user;
+        if (D.visibleEvents().indexOf(ev) === -1) return;   // shell shows forbidden
+        myMember = D.eventMember(ev.id, me.id);
+        renderAll(ctx);
+      });
+
+      function memberOf(pid) { return members().filter(function (m) { return m.personId === pid; })[0]; }
+      function fieldError(fieldId, inputId, errId, on) {
+        $(fieldId).classList.toggle('has-error', on); $(inputId).setAttribute('aria-invalid', String(on)); $(errId).hidden = !on;
+      }
+
+      // ---------------- Invite ----------------
+      function openInvite() {
+        var taken = members().filter(function (m) { return m.invite !== 'revoked'; }).map(function (m) { return m.personId; });
+        var options = D.people.filter(function (p) { return p.invite === 'accepted' && !p.external && taken.indexOf(p.id) === -1; });
+        $('#inv-person').innerHTML = '<option value="">Chọn thành viên workspace</option>' + options.map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + ' · ' + esc(p.email) + '</option>'; }).join('');
+        fieldError('#f-inv', '#inv-person', '#inv-e', false);
+        UI.openModal('m-invite');
+      }
+      function submitInvite() {
+        var pid = $('#inv-person').value;
+        fieldError('#f-inv', '#inv-person', '#inv-e', !pid);
+        if (!pid) { $('#inv-person').focus(); return; }
+        var old = memberOf(pid);
+        if (old) { old.invite = 'pending'; old.role = 'member'; old.perms = Object.assign({}, DEFAULT_PERMS); }
+        else D.eventMembers.push({ eventId: ev.id, personId: pid, role: 'member', perms: Object.assign({}, DEFAULT_PERMS), invite: 'pending' });
+        UI.closeModal('m-invite'); rerender();
+        UI.toast('Đã gửi lời mời tới ' + D.person(pid).name + '.', 'success');
+      }
+      function reinvite(pid) {
+        var m = memberOf(pid);
+        m.invite = 'pending'; m.perms = Object.assign({}, DEFAULT_PERMS);
+        rerender(); UI.toast('Đã mời lại ' + D.person(pid).name + ' với quyền mặc định.', 'success');
+      }
+      function revokeInvite(pid) {
+        UI.confirm({ title: 'Thu hồi lời mời?', body: D.escapeHtml(D.person(pid).name) + ' sẽ không tham gia được Event bằng lời mời này.', danger: true, confirmText: 'Thu hồi lời mời' })
+          .then(function (res) { if (!res.ok) return; memberOf(pid).invite = 'revoked'; rerender(); UI.toast('Đã thu hồi lời mời.', 'info'); });
+      }
+      function removeMember(pid) {
+        var p = D.person(pid);
+        UI.confirm({ title: 'Bỏ ' + p.name + ' khỏi Event?', body: 'Người này mất quyền vào Event ngay. Task, tệp, ghi chú họ đã tạo vẫn được giữ.', danger: true, confirmText: 'Bỏ khỏi Event' })
+          .then(function (res) {
+            if (!res.ok) return;
+            memberOf(pid).invite = 'revoked';
+            D.audit.unshift({ id: 'au-' + Date.now(), at: nowIso(), actorId: me.id, action: 'member.revoke', target: ev.id, version: null, detail: 'Bỏ ' + p.name + ' khỏi Event ' + ev.code });
+            rerender(); UI.toast('Đã bỏ ' + p.name + ' khỏi Event. Audit đã ghi một dòng.', 'info');
+          });
+      }
+
+      // ---------------- Permissions ----------------
+      function openPerms(pid) {
+        editingMember = memberOf(pid);
+        var p = editingMember.perms;
+        $('#m-perms-d').textContent = D.person(pid).name + ' · ' + ev.name;
+        var bools = BOOL_KEYS.map(function (k) {
+          var blocked = (k === 'finance_view' || k === 'finance_manage') && !ownerHas(k);
+          return '<div class="field"><label class="choice"><input type="checkbox" data-perm="' + k + '"' + (p[k] ? ' checked' : '') + (blocked ? ' disabled aria-describedby="h-' + k + '"' : '') + '>' + L.eventModules[k] + '</label>' +
+            (blocked ? '<p class="hint" id="h-' + k + '">Bạn không có quyền ' + L.eventModules[k] + ' từ workspace nên không gán được cho người khác.</p>' : '') + '</div>';
+        }).join('');
+        var levels = LEVEL_KEYS.map(function (k) {
+          return '<div class="perm-level" role="radiogroup" aria-labelledby="lv-' + k + '-l"><span class="label" id="lv-' + k + '-l">' + L.eventModules[k] + '</span><div class="segmented">' +
+            ['manage', 'view', 'none'].map(function (lv) { return '<label><input type="radio" name="lv-' + k + '" value="' + lv + '"' + (p[k] === lv ? ' checked' : '') + '><span>' + L.permLevel[lv] + '</span></label>'; }).join('') + '</div></div>';
+        }).join('');
+        $('#perms-body').innerHTML = '<h3 class="section-title" style="font-size:14px">Nhóm quyền</h3><div class="perm-grid">' + bools + '</div>' +
+          '<div class="divider"></div><h3 class="section-title" style="font-size:14px">Ba mức quyền</h3><div class="stack stack--sm">' + levels + '</div>' +
+          (ev.modules.league ? '' : '<p class="hint">Event này chưa bật League. Quyền League có hiệu lực khi module được bật.</p>');
+        UI.openModal('m-perms');
+      }
+      function submitPerms() {
+        var next = {};
+        UI.$$('#perms-body [data-perm]').forEach(function (i) { next[i.dataset.perm] = i.checked; });
+        LEVEL_KEYS.forEach(function (k) { next[k] = $('#perms-body input[name="lv-' + k + '"]:checked').value; });
+        if (next.finance_manage) next.finance_view = true;
+        // Server-side guard mirrors the UI: no Finance right the Owner lacks.
+        if ((next.finance_manage && !editingMember.perms.finance_manage && !ownerHas('finance_manage')) || (next.finance_view && !editingMember.perms.finance_view && !ownerHas('finance_view'))) {
+          UI.toast('Không gán được quyền Finance mà chính bạn không có.', 'error'); return;
+        }
+        editingMember.perms = next;   // new object: member presets are shared references
+        UI.closeModal('m-perms'); rerender();
+        UI.toast('Đã lưu quyền của ' + D.person(editingMember.personId).name + '.', 'success');
+      }
+
+      // ---------------- Change owner ----------------
+      function openOwner() {
+        var cands = accepted().filter(function (m) { return m.role !== 'owner'; });
+        $('#own-person').innerHTML = '<option value="">Chọn thành viên</option>' + cands.map(function (m) { return '<option value="' + m.personId + '">' + esc(D.person(m.personId).name) + '</option>'; }).join('');
+        fieldError('#f-own', '#own-person', '#own-e', false);
+        UI.openModal('m-owner');
+      }
+      function submitOwner() {
+        var pid = $('#own-person').value;
+        fieldError('#f-own', '#own-person', '#own-e', !pid);
+        if (!pid) { $('#own-person').focus(); return; }
+        var next = memberOf(pid), prev = accepted().filter(function (m) { return m.role === 'owner'; })[0];
+        UI.closeModal('m-owner');
+        UI.confirm({ title: 'Chuyển Owner cho ' + D.person(pid).name + '?', body: (prev ? esc(D.person(prev.personId).name) + ' chuyển thành Member và giữ quyền đang có. ' : '') + 'Owner mới cấu hình quyền member từ bây giờ.', confirmText: 'Đổi Owner', icon: 'user' })
+          .then(function (res) {
+            if (!res.ok) return;
+            if (prev) { prev.role = 'member'; prev.perms = Object.assign({}, prev.perms); }
+            next.role = 'owner'; next.perms = Object.assign({}, prev ? prev.perms : DEFAULT_PERMS, { members: true, tasks: true, milestones: true, files: true, schedule: true, landing: 'manage', league: 'manage' });
+            ev.ownerId = pid;
+            rerender(); UI.toast('Owner mới: ' + D.person(pid).name + '.', 'success');
+          });
+      }
+
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-action], #inv-submit, #perms-submit, #own-submit, [data-perms], [data-remove], [data-revoke], [data-reinvite]');
+        if (!t || t.disabled) return;
+        if (t.dataset.action === 'invite') openInvite();
+        else if (t.dataset.action === 'owner') openOwner();
+        else if (t.id === 'inv-submit') submitInvite();
+        else if (t.id === 'perms-submit') submitPerms();
+        else if (t.id === 'own-submit') submitOwner();
+        else if (t.dataset.perms) openPerms(t.dataset.perms);
+        else if (t.dataset.remove) removeMember(t.dataset.remove);
+        else if (t.dataset.revoke) revokeInvite(t.dataset.revoke);
+        else if (t.dataset.reinvite) reinvite(t.dataset.reinvite);
+      });
+      // Finance quản lý implies Finance xem.
+      document.addEventListener('change', function (e) {
+        if (e.target.dataset.perm === 'finance_manage' && e.target.checked) { var v = $('#perms-body [data-perm="finance_view"]'); if (v && !v.disabled) v.checked = true; }
+      });
+    })();
+  </script>
+</body>
+</html>

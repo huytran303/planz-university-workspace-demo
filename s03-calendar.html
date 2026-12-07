@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lịch workspace · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    /* Month grid layout only */
+    .cal { border: 1px solid var(--color-stroke2-app); border-radius: var(--radius-xl); overflow: hidden; background: #fff; }
+    .cal__head, .cal__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .cal__head div { padding: 8px 10px; font-size: 12px; font-weight: 500; color: var(--color-icon2-app); background: var(--color-box-app); border-bottom: 1px solid var(--color-stroke2-app); }
+    .cal__day { min-height: 112px; padding: 6px 6px 8px; border-right: 1px solid var(--color-stroke1-app); border-bottom: 1px solid var(--color-stroke1-app); display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .cal__day:nth-child(7n) { border-right: 0; }
+    .cal__day.is-out { background: var(--color-box-app); }
+    .cal__day.is-out .cal__num { color: var(--color-icon-app); }
+    .cal__num { font-size: 12px; font-weight: 500; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; }
+    .cal__day.is-today .cal__num { background: var(--color-brand-green-dark-app); color: #fff; }
+    .cal-item { display: flex; align-items: flex-start; gap: 6px; padding: 3px 6px; border-radius: var(--radius-sm); font-size: 12px; line-height: 1.35; color: var(--color-ink-app); background: var(--color-box-app); border: 1px solid var(--color-stroke2-app); text-decoration: none; min-width: 0; }
+    .cal-item:hover { border-color: var(--color-stroke3-app); }
+    .cal-item:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+    .cal-item__label { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+    .cal-item--ms { background: #fff; border-style: dashed; }
+    .cal-more { font-size: 12px; color: var(--color-icon2-app); background: none; border: 0; padding: 0 6px; text-align: left; cursor: pointer; }
+    .cal-more:hover { color: var(--color-ink-app); text-decoration: underline; }
+    .dot { width: 8px; height: 8px; margin-top: 4px; border-radius: 999px; flex-shrink: 0; background: var(--color-icon-app); }
+    .dot--planning { background: var(--color-blue-app); }
+    .dot--ready { background: var(--color-brand-green-app); }
+    .dot--live { background: var(--color-orange-strong-app); }
+    .dot--post_event { background: var(--color-status-contacted-app); }
+    .dot--closed_operational { background: var(--color-light-violet-app); }
+    .dot--closed_financial { background: var(--color-icon-app); }
+    .cal-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--color-icon2-app); }
+    .cal-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .month-label { font-size: 16px; font-weight: 600; min-width: 132px; text-align: center; }
+    .list-date { width: 150px; }
+  </style>
+</head>
+<body data-screen="s03">
+
+  <div class="page" data-state-root data-skeleton="table">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="calendar"></span>
+        <div>
+          <h1 class="page-title">Lịch workspace</h1>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack">
+      <div class="toolbar">
+        <div class="row" style="gap:8px">
+          <button type="button" class="btn btn--outline btn--icon btn--sm" id="prev" aria-label="Tháng trước"><span data-icon="chevron-left"></span></button>
+          <span class="month-label" id="month-label" aria-live="polite"></span>
+          <button type="button" class="btn btn--outline btn--icon btn--sm" id="next" aria-label="Tháng sau"><span data-icon="chevron-right"></span></button>
+          <button type="button" class="btn btn--ghost btn--sm" id="today">Hôm nay</button>
+        </div>
+        <div class="toolbar__filters">
+          <label class="sr-only" for="f-unit">Đơn vị</label>
+          <select class="pill" id="f-unit"></select>
+          <label class="sr-only" for="f-phase">Giai đoạn</label>
+          <select class="pill" id="f-phase"></select>
+          <div class="tabs" role="tablist" data-tabs aria-label="Kiểu xem">
+            <button type="button" class="tab is-active" role="tab" aria-selected="true" aria-controls="view-month" id="tab-month"><span data-icon="grid" data-icon-class="icon--sm"></span>Tháng</button>
+            <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="view-list" tabindex="-1" id="tab-list"><span data-icon="list-checks" data-icon-class="icon--sm"></span>Danh sách</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="view-month" role="tabpanel" aria-labelledby="tab-month" class="stack stack--sm">
+        <div class="cal">
+          <div class="cal__head" aria-hidden="true"><div>Thứ 2</div><div>Thứ 3</div><div>Thứ 4</div><div>Thứ 5</div><div>Thứ 6</div><div>Thứ 7</div><div>Chủ nhật</div></div>
+          <div class="cal__grid" id="grid"></div>
+        </div>
+      </div>
+
+      <div id="view-list" role="tabpanel" aria-labelledby="tab-list" hidden>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th scope="col" class="list-date">Ngày</th><th scope="col" class="col-title">Event</th><th scope="col">Loại</th><th scope="col" class="col-unit">Đơn vị</th><th scope="col">Giai đoạn</th></tr></thead>
+            <tbody id="list"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="row row--between row--wrap" style="gap:8px">
+        <div class="cal-legend" id="legend"></div>
+        <p class="text-xs muted">Chỉ hiện Event bạn có quyền vào. Lịch không hiện chi phí và chưa có lớp đặt phòng; chỗ nội bộ xem ở Lịch đặt chỗ.</p>
+      </div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="calendar"></span></div>
+        <p class="state-block__title">Chưa có Event nào trên lịch của bạn</p>
+        <p class="state-block__text">Lịch hiện ngày diễn ra và các mốc lớn của Event bạn được xem. Khi bạn được thêm vào một Event, Event đó sẽ hiện ở đây.</p>
+        <a class="btn btn--outline" href="s10-events.html"><span data-icon="calendar-days"></span>Xem danh sách Event</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+      var MAX_PER_DAY = 3;
+      var view = { y: +D.TODAY.slice(0, 4), m: +D.TODAY.slice(5, 7) - 1 };   // month index 0-11
+      var autoEmpty = false;
+
+      function iso(y, m, d) { return new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10); }
+      function pad(n) { return (n < 10 ? '0' : '') + n; }
+      function monthLabel() { return 'Tháng ' + pad(view.m + 1) + '/' + view.y; }
+      function dayLabel(s) { var w = new Date(s + 'T00:00:00Z').getUTCDay(); return (w === 0 ? 'CN' : 'Thứ ' + (w + 1)) + ', ' + D.fmtDate(s); }
+
+      // Items = Event days (every day of the run) + milestones with a date ("hạn lớn"). Never money.
+      function items() {
+        var unit = $('#f-unit').value, phase = $('#f-phase').value;
+        var evs = D.visibleEvents().filter(function (e) { return (!unit || e.unitId === unit) && (!phase || e.phase === phase); });
+        var out = [];
+        evs.forEach(function (e) {
+          var a = e.start.slice(0, 10), b = (e.end || e.start).slice(0, 10), d = a, i = 0;
+          while (d <= b && i < 60) {
+            out.push({ date: d, kind: 'event', ev: e, first: d === a, time: d === a && e.start.length > 10 ? e.start.slice(11, 16) : '' });
+            d = iso(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10) + 1); i++;
+          }
+          D.milestones.forEach(function (ms) { if (ms.eventId === e.id && ms.due) out.push({ date: ms.due, kind: 'ms', ev: e, ms: ms }); });
+        });
+        return out.sort(function (x, y) { return x.date === y.date ? (x.kind === 'event' ? -1 : 1) : (x.date > y.date ? 1 : -1); });
+      }
+      function itemHtml(it) {
+        var title = it.kind === 'ms' ? 'Mốc: ' + it.ms.name + ' · ' + it.ev.name : it.ev.name + ' · ' + D.status.phase[it.ev.phase].label;
+        return '<a class="cal-item' + (it.kind === 'ms' ? ' cal-item--ms' : '') + '" href="s11-event-overview.html?event=' + it.ev.id + '" title="' + esc(title) + '">' +
+          (it.kind === 'ms' ? '<span data-icon="flag" data-icon-class="icon--sm"></span>' : '<span class="dot dot--' + it.ev.phase + '"></span>') +
+          '<span class="cal-item__label">' + (it.time ? it.time + ' ' : '') + esc(it.kind === 'ms' ? it.ms.name : it.ev.name) + '</span></a>';
+      }
+
+      function renderMonth(all) {
+        var first = new Date(Date.UTC(view.y, view.m, 1)), lead = (first.getUTCDay() + 6) % 7;
+        var days = new Date(Date.UTC(view.y, view.m + 1, 0)).getUTCDate(), cells = Math.ceil((lead + days) / 7) * 7, html = '';
+        for (var i = 0; i < cells; i++) {
+          var d = iso(view.y, view.m, i - lead + 1), out = +d.slice(5, 7) - 1 !== view.m;
+          var mine = all.filter(function (it) { return it.date === d; });
+          html += '<div class="cal__day' + (out ? ' is-out' : '') + (d === D.TODAY ? ' is-today' : '') + '" role="group" aria-label="' + dayLabel(d) + (mine.length ? ', ' + mine.length + ' mục' : '') + '">' +
+            '<span class="cal__num">' + +d.slice(8, 10) + '</span>' +
+            mine.slice(0, MAX_PER_DAY).map(itemHtml).join('') +
+            (mine.length > MAX_PER_DAY ? '<button type="button" class="cal-more" data-more="' + d + '">+' + (mine.length - MAX_PER_DAY) + ' mục nữa</button>' : '') + '</div>';
+        }
+        $('#grid').innerHTML = html;
+      }
+      function renderList(all) {
+        var prefix = view.y + '-' + pad(view.m + 1);
+        var rows = all.filter(function (it) { return it.date.slice(0, 7) === prefix && (it.kind === 'ms' || it.first || it.date === prefix + '-01'); });
+        $('#list').innerHTML = rows.length ? rows.map(function (it) {
+          var e = it.ev;
+          return '<tr class="is-clickable" tabindex="0" data-href="s11-event-overview.html?event=' + e.id + '" id="li-' + it.date + '">' +
+            '<td class="nowrap">' + dayLabel(it.date) + (it.time ? '<div class="cell-sub">' + it.time + '</div>' : '') + '</td>' +
+            '<td><div class="cell-title">' + esc(it.kind === 'ms' ? it.ms.name : e.name) + '</div><div class="cell-sub">' + (it.kind === 'ms' ? esc(e.name) + ' · ' : '') + e.code + '</div></td>' +
+            '<td>' + (it.kind === 'ms' ? '<span class="chip"><span data-icon="flag" data-icon-class="icon--sm"></span>Mốc lớn</span>' : '<span class="chip"><span data-icon="calendar-days" data-icon-class="icon--sm"></span>' + D.fmtRange(e.start, e.end) + '</span>') + '</td>' +
+            '<td>' + esc(D.unit(e.unitId).name) + '</td><td>' + D.badge('phase', e.phase) + '</td></tr>';
+        }).join('') : '<tr class="table-empty"><td colspan="5">' + monthLabel() + ' không có ngày diễn ra hay mốc nào khớp bộ lọc.</td></tr>';
+      }
+      function draw() {
+        var all = items();
+        $('#month-label').textContent = monthLabel();
+        renderMonth(all); renderList(all); UI.refresh();
+      }
+
+      UI.render(function (ctx) {
+        var evs = D.visibleEvents();
+        var unitIds = evs.map(function (e) { return e.unitId; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+        var keepUnit = $('#f-unit').value, keepPhase = $('#f-phase').value;
+        $('#f-unit').innerHTML = '<option value="">Mọi đơn vị</option>' + unitIds.map(function (id) { return '<option value="' + id + '">' + esc(D.unit(id).name) + '</option>'; }).join('');
+        $('#f-phase').innerHTML = '<option value="">Mọi giai đoạn</option>' + Object.keys(D.status.phase).map(function (k) { return '<option value="' + k + '">' + D.status.phase[k].label + '</option>'; }).join('');
+        if (unitIds.indexOf(keepUnit) !== -1) $('#f-unit').value = keepUnit;
+        $('#f-phase').value = keepPhase;
+        $('#subtitle').textContent = 'Ngày diễn ra và mốc lớn của ' + evs.length + ' Event bạn được xem · năm học ' + D.workspace.academicYear;
+        $('#legend').innerHTML = Object.keys(D.status.phase).map(function (k) { return '<span><span class="dot dot--' + k + '"></span>' + D.status.phase[k].label + '</span>'; }).join('') +
+          '<span><span data-icon="flag" data-icon-class="icon--sm"></span>Mốc lớn</span>';
+        draw();
+        if (!evs.length && UI.getState() === 'data') { autoEmpty = true; UI.setState('empty'); }
+        else if (evs.length && autoEmpty && UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+      });
+
+      function shift(n) { var d = new Date(Date.UTC(view.y, view.m + n, 1)); view.y = d.getUTCFullYear(); view.m = d.getUTCMonth(); draw(); }
+      $('#prev').addEventListener('click', function () { shift(-1); });
+      $('#next').addEventListener('click', function () { shift(1); });
+      $('#today').addEventListener('click', function () { view.y = +D.TODAY.slice(0, 4); view.m = +D.TODAY.slice(5, 7) - 1; draw(); });
+      $('#f-unit').addEventListener('change', draw);
+      $('#f-phase').addEventListener('change', draw);
+      if (UI.qs('view') === 'list') $('#tab-list').click();   // deep link to the list view
+      // "+n mục nữa": switch to the list view of the same month and bring that day into view.
+      document.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-more]');
+        if (!b) return;
+        $('#tab-list').click();
+        var row = document.getElementById('li-' + b.dataset.more);
+        if (row) { row.scrollIntoView({ block: 'center' }); row.focus(); }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đề nghị mua · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body data-screen="s28">
+
+  <div class="page" data-state-root data-skeleton="table">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="shopping-cart"></span>
+        <div>
+          <h1 class="page-title">Đề nghị mua</h1>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+      <div class="page-header__actions">
+        <a class="btn btn--outline" href="s27-vendors.html" data-roles="coordinator facilities finance admin eventowner member"><span data-icon="truck"></span>Nhà cung cấp</a>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack" id="scope">
+      <div class="alert alert--info" role="status"><span data-icon="info"></span><span><strong>Duyệt đề nghị không tạo expense và không trừ Available của Event.</strong> Finance Officer ghi expense riêng trên tab Ngân sách khi có chứng từ, và có thể liên kết với một đề nghị đã duyệt. Đề nghị được lập trong tab Đề nghị mua của từng Event.</span></div>
+      <div id="queue"></div>
+      <div class="toolbar">
+        <div class="toolbar__filters" data-filter="status" role="group" aria-label="Lọc theo trạng thái" id="status-pills"></div>
+      </div>
+      <div class="toolbar">
+        <div class="toolbar__filters">
+          <label class="sr-only" for="f-event">Event</label><select class="pill" id="f-event" data-filter="event"></select>
+          <label class="sr-only" for="f-vendor">Nhà cung cấp</label><select class="pill" id="f-vendor" data-filter="vendor"></select>
+        </div>
+        <label class="search"><span class="sr-only">Tìm đề nghị</span><span data-icon="search"></span><input type="search" data-search placeholder="Tìm theo hạng mục"></label>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr>
+            <th scope="col" class="col-title">Hạng mục</th><th scope="col">Event</th><th scope="col">Nhà cung cấp</th>
+            <th scope="col" class="col-num">Số tiền ước tính</th><th scope="col">Báo giá</th><th scope="col">Trạng thái</th><th scope="col">Người lập</th><th scope="col">Expense liên kết</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="table-foot"><p class="text-xs muted" id="money-note"></p><div data-pagination></div></div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="shopping-cart"></span></div>
+        <p class="state-block__title">Chưa có đề nghị mua nào</p>
+        <p class="state-block__text">Thành viên Event lập đề nghị mua trong tab Đề nghị mua của Event. Đề nghị bạn được xem sẽ hiện ở đây.</p>
+        <a class="btn" href="s10-events.html"><span data-icon="calendar-days"></span>Mở danh sách Event</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+      var PILLS = [['Tất cả', ''], ['Nháp', 'draft'], ['Đã gửi', 'submitted'], ['Đã duyệt', 'approved'], ['Từ chối', 'rejected'], ['Đã hủy', 'cancelled']];
+      var LOCK = '<span class="lock-text"><span data-icon="lock"></span>Không hiển thị</span>';
+      var table = null, autoEmpty = false;
+
+      // Money: Finance rights on the Event, or the person who wrote the request.
+      function moneyVisible(p, user) { return D.canSeeEventMoney(p.eventId) || p.by === user.id; }
+      function expenseCell(p, user) {
+        var ex = p.expenseId && D.byId(D.expenses, p.expenseId);
+        if (!ex) return p.status === 'approved' ? '<span class="muted">Chưa liên kết</span>' : '<span class="muted">—</span>';
+        return '<a class="link" href="s14-event-budget.html?event=' + p.eventId + '">' + esc(ex.category) + '</a><div class="cell-sub">' + D.badge('expense', ex.status, 'badge--sm') + (D.canSeeEventMoney(p.eventId) ? ' ' + D.fmtMoney(ex.amount) : '') + '</div>';
+      }
+
+      UI.render(function (ctx) {
+        var events = D.visibleEvents();
+        var list = D.purchases.filter(function (p) { return events.indexOf(D.event(p.eventId)) !== -1; }).sort(function (a, b) { return b.at > a.at ? 1 : -1; });
+        var fin = ctx.role === 'finance', pending = list.filter(function (p) { return p.status === 'submitted'; });
+        $('#subtitle').textContent = list.length + ' đề nghị trong các Event bạn được xem · người duyệt theo cấu hình workspace: Finance Officer';
+        $('#queue').innerHTML = fin && pending.length ? '<div class="alert alert--warning"><span data-icon="hourglass"></span><span>Có <strong>' + pending.length + ' đề nghị đã gửi</strong> chờ bạn duyệt. Mở dòng để duyệt trong tab Đề nghị mua của Event.</span></div>' : '';
+
+        $('#status-pills').innerHTML = PILLS.map(function (p) {
+          var on = fin ? p[1] === 'submitted' : p[1] === '';
+          var n = list.filter(function (x) { return !p[1] || x.status === p[1]; }).length;
+          return '<button type="button" class="pill' + (on ? ' is-active' : '') + '" data-value="' + p[1] + '"' + (on ? ' data-default' : '') + ' aria-pressed="' + on + '">' + p[0] + '<span class="pill__count">' + n + '</span></button>';
+        }).join('');
+        var evIds = list.map(function (p) { return p.eventId; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+        $('#f-event').innerHTML = '<option value="">Mọi Event</option>' + evIds.map(function (id) { var ev = D.event(id); return '<option value="' + id + '">' + esc(ev.code + ' · ' + ev.name) + '</option>'; }).join('');
+        var vdIds = list.map(function (p) { return p.vendorId || 'none'; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+        var wanted = UI.qs('vendor');
+        $('#f-vendor').innerHTML = '<option value="">Mọi nhà cung cấp</option>' + vdIds.map(function (id) { var v = D.byId(D.vendors, id); return '<option value="' + id + '"' + (id === wanted ? ' selected' : '') + '>' + (v ? esc(v.name) : 'Chưa chọn nhà cung cấp') + '</option>'; }).join('');
+
+        $('#rows').innerHTML = list.map(function (p) {
+          var ev = D.event(p.eventId), v = p.vendorId && D.byId(D.vendors, p.vendorId), mine = p.by === ctx.user.id;
+          return '<tr data-row tabindex="0" class="is-clickable' + (p.status === 'rejected' || p.status === 'cancelled' ? ' is-muted' : '') + '" data-href="s28-event-purchases.html?event=' + ev.id + '&focus=' + p.id + '" data-f-status="' + p.status + '" data-f-event="' + ev.id + '" data-f-vendor="' + (p.vendorId || 'none') + '" data-search="' + esc(p.item) + '">' +
+            '<td><div class="cell-title">' + esc(p.item) + '</div><div class="cell-sub">' + p.qty.toLocaleString('vi-VN') + ' ' + esc(p.unit) + '</div></td>' +
+            '<td><div class="text-sm">' + esc(ev.name) + '</div><div class="cell-sub">' + ev.code + '</div></td>' +
+            '<td>' + (v ? esc(v.name) + (v.status === 'inactive' ? '<div class="cell-sub">Đã ngừng</div>' : '') : '<span class="muted">Chưa chọn</span>') + '</td>' +
+            '<td class="num">' + (moneyVisible(p, ctx.user) ? D.fmtMoney(p.estimate) : LOCK) + '</td>' +
+            '<td>' + (p.quoteFile ? '<span class="chip"><span data-icon="file-text" data-icon-class="icon--sm"></span>' + esc(p.quoteFile) + '</span>' : '<span class="muted">Không có</span>') + '</td>' +
+            '<td>' + D.badge('purchase', p.status) + (p.reason ? '<div class="cell-sub">' + esc(p.reason) + '</div>' : '') + '</td>' +
+            '<td>' + D.personChip(p.by) + '<div class="cell-sub">' + D.fmtDate(p.at) + (mine ? ' · bạn' : '') + '</div></td>' +
+            '<td>' + expenseCell(p, ctx.user) + '</td></tr>';
+        }).join('');
+        $('#money-note').textContent = D.can('money.view') ? 'Số tiền ước tính là dự kiến, không phải số đã chi.' : 'Bạn chỉ thấy số tiền ước tính của đề nghị do mình lập hoặc của Event bạn có quyền Finance.';
+
+        if (!table) table = UI.bindTable('#scope', { pageSize: 8 });
+        else table.reset();
+        if (!list.length && UI.getState() === 'data') { autoEmpty = true; UI.setState('empty'); }
+        else if (list.length && autoEmpty && UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+      });
+    })();
+  </script>
+</body>
+</html>

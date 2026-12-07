@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Việc của tôi · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body data-screen="s02">
+
+  <div class="page" data-state-root data-skeleton="table">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="list-checks"></span>
+        <div>
+          <h1 class="page-title">Việc của tôi</h1>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack" id="scope">
+      <div class="toolbar">
+        <div class="toolbar__filters" data-filter="due" role="group" aria-label="Lọc theo hạn" id="due-pills"></div>
+        <label class="pill-check" id="opt-unassigned-wrap" hidden><input type="checkbox" id="opt-unassigned"><span id="opt-unassigned-label">Thêm việc chưa giao trong Event tôi phụ trách</span></label>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th scope="col" class="col-title">Task</th><th scope="col">Event</th><th scope="col">Hạn</th><th scope="col">Trạng thái</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="table-foot">
+        <p class="text-xs muted" id="foot-note"></p>
+        <div data-pagination></div>
+      </div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="list-checks"></span></div>
+        <p class="state-block__title">Chưa có việc được giao</p>
+        <p class="state-block__text" id="empty-text">Khi Owner của một Event giao task cho bạn, việc đó sẽ hiện ở đây.</p>
+        <a class="btn" id="empty-event" href="s10-events.html" hidden><span data-icon="calendar-days"></span>Mở Event của tôi</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+
+      // Page-local sample: one unassigned task in an Event owned by the Event Owner demo user,
+      // so the "chưa giao" option has something to show for that role.
+      D.tasks.push({ id: 't-s02a', eventId: 'ev-01', name: 'Chuẩn bị phương án mưa cho sân khấu', assigneeId: null, due: '2026-12-14', status: 'todo', milestoneId: 'ms-02', required: true });
+
+      var PILLS = [['Chưa xong', 'open', true], ['Đến hạn hôm nay', 'today'], ['Quá hạn', 'overdue'], ['Tuần này', 'week'], ['Đã xong', 'done']];
+
+      function addDays(iso, n) { var d = new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10) + n)); return d.toISOString().slice(0, 10); }
+      var dow = new Date(D.TODAY + 'T00:00:00Z').getUTCDay();          // 0 = Sunday
+      var WEEK_START = addDays(D.TODAY, -((dow + 6) % 7)), WEEK_END = addDays(WEEK_START, 6);
+
+      function tokens(t) {
+        if (t.status === 'done') return 'done';
+        var out = ['open'], d = D.daysFromToday(t.due);
+        if (d !== null && d < 0) out.push('overdue');
+        if (d === 0) out.push('today');
+        if (t.due && t.due >= WEEK_START && t.due <= WEEK_END && d >= 0) out.push('week');
+        return out.join(' ');
+      }
+      function dueCell(t) {
+        if (!t.due) return '<span class="muted">Chưa có ngày</span>';
+        var d = D.daysFromToday(t.due), sub = '';
+        if (t.status !== 'done') {
+          if (d < 0) sub = '<span class="badge badge--danger badge--sm">Quá hạn ' + (-d) + ' ngày</span>';
+          else if (d === 0) sub = '<span class="badge badge--warning badge--sm">Hôm nay</span>';
+          else sub = '<span class="cell-sub">Còn ' + d + ' ngày</span>';
+        }
+        return '<div class="nowrap">' + D.fmtDate(t.due) + '</div>' + sub;
+      }
+
+      var table = null, autoEmpty = false;
+
+      function ownedEvents(user) { return D.visibleEvents().filter(function (e) { return e.ownerId === user.id; }); }
+
+      function renderRows(ctx) {
+        var visible = D.visibleEvents().map(function (e) { return e.id; });
+        var owned = ownedEvents(ctx.user).map(function (e) { return e.id; });
+        var withUnassigned = $('#opt-unassigned').checked;
+        var list = D.tasks.filter(function (t) {
+          if (visible.indexOf(t.eventId) === -1) return false;     // only this workspace, only Events the person can open
+          if (t.assigneeId === ctx.user.id) return true;
+          return withUnassigned && !t.assigneeId && owned.indexOf(t.eventId) !== -1;
+        }).sort(function (a, b) { return (a.due || '9999') > (b.due || '9999') ? 1 : -1; });
+
+        // Pill counts follow the rows on screen.
+        $('#due-pills').innerHTML = PILLS.map(function (p) {
+          var n = list.filter(function (t) { return tokens(t).split(' ').indexOf(p[1]) !== -1; }).length;
+          var active = table ? ($('#due-pills .is-active') || {}).dataset : null;
+          var on = active ? active.value === p[1] : !!p[2];
+          return '<button type="button" class="pill' + (on ? ' is-active' : '') + '" data-value="' + p[1] + '"' + (p[2] ? ' data-default' : '') + ' aria-pressed="' + on + '">' + p[0] + '<span class="pill__count">' + n + '</span></button>';
+        }).join('');
+
+        $('#rows').innerHTML = list.map(function (t) {
+          var ev = D.event(t.eventId), ms = t.milestoneId && D.byId(D.milestones, t.milestoneId);
+          var sub = !t.assigneeId ? '<span class="badge badge--neutral badge--sm">Chưa giao</span>' : (ms ? '<div class="cell-sub">Milestone: ' + esc(ms.name) + '</div>' : '');
+          return '<tr data-row tabindex="0" class="is-clickable' + (t.status === 'done' ? ' is-muted' : '') + '" data-href="s12-event-tasks.html?event=' + ev.id + '" data-f-due="' + tokens(t) + '">' +
+            '<td><div class="cell-title">' + esc(t.name) + '</div>' + sub + '</td>' +
+            '<td><a class="link" href="s11-event-overview.html?event=' + ev.id + '">' + esc(ev.name) + '</a><div class="cell-sub">' + ev.code + ' · ' + esc(D.unit(ev.unitId).name) + '</div></td>' +
+            '<td>' + dueCell(t) + '</td>' +
+            '<td>' + D.badge('task', t.status) + '</td></tr>';
+        }).join('');
+        return list;
+      }
+
+      UI.render(function (ctx) {
+        var owned = ownedEvents(ctx.user);
+        var unassignedCount = D.tasks.filter(function (t) { return !t.assigneeId && owned.some(function (e) { return e.id === t.eventId; }); }).length;
+        $('#subtitle').textContent = 'Task được giao cho ' + ctx.user.name + ' trong workspace ' + D.workspace.name + '. Tuần này: ' + D.fmtDate(WEEK_START) + ' – ' + D.fmtDate(WEEK_END) + '.';
+        $('#opt-unassigned-wrap').hidden = !owned.length;
+        if (!owned.length) $('#opt-unassigned').checked = false;
+        $('#opt-unassigned-label').textContent = 'Thêm việc chưa giao trong Event tôi phụ trách (' + unassignedCount + ')';
+        $('#foot-note').textContent = 'Chỉ hiện task bạn là người nhận' + (owned.length ? ', hoặc việc chưa giao trong Event bạn là Owner nếu bật tùy chọn' : '') + '. Không hiện task của workspace khác.';
+
+        var list = renderRows(ctx);
+        if (!table) table = UI.bindTable('#scope', { pageSize: 10, emptyText: 'Không có việc nào.' });
+        else table.reset();
+
+        // Empty state wording from the spec, plus a way into the person's Event if they own one.
+        $('#empty-event').hidden = !owned.length;
+        if (owned.length) $('#empty-event').href = 's11-event-overview.html?event=' + owned[0].id;
+        $('#empty-text').textContent = owned.length
+          ? 'Bạn là Owner của ' + owned.length + ' Event. Giao task cho thành viên hoặc cho chính mình trong tab Việc của Event.'
+          : 'Khi Owner của một Event giao task cho bạn, việc đó sẽ hiện ở đây.';
+        var hasAssigned = list.some(function (t) { return t.assigneeId === ctx.user.id; });
+        if (!hasAssigned && !$('#opt-unassigned').checked && UI.getState() === 'data') { autoEmpty = true; UI.setState('empty'); }
+        else if (hasAssigned && autoEmpty && UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+      });
+
+      $('#opt-unassigned').addEventListener('change', function () {
+        renderRows({ user: D.currentUser() });
+        table.refresh();
+        UI.refresh();
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mẫu checklist · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .tpl-items { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+    .tpl-label { font-size: 12px; font-weight: 600; color: var(--color-icon2-app); margin: 14px 0 6px; }
+    .tpl-card { display: flex; flex-direction: column; }
+    .tpl-card__foot { margin-top: auto; padding-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+  </style>
+</head>
+<body data-screen="s32">
+
+  <div class="page" data-state-root data-skeleton="cards">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="layout-template"></span>
+        <div>
+          <h1 class="page-title">Mẫu checklist</h1>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+      <div class="page-header__actions">
+        <button type="button" class="btn" id="btn-create" data-roles="admin"><span data-icon="plus"></span>Tạo mẫu</button>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack">
+      <div class="alert alert--info"><span data-icon="info"></span><span>Khi cấp Event ở Chi tiết yêu cầu, Coordinator chọn một mẫu hoặc không dùng mẫu. Hệ thống sao các dòng việc thành task của Event. <strong>Sửa mẫu sau đó không đổi Event đã cấp.</strong></span></div>
+      <div class="alert" data-hide-roles="admin"><span data-icon="eye"></span><span>Bạn đang xem. Chỉ Workspace Admin tạo, sửa hoặc ngừng dùng mẫu.</span></div>
+      <div class="toolbar">
+        <div class="toolbar__filters" role="group" aria-label="Lọc theo trạng thái" id="status-pills"></div>
+        <label class="search"><span class="sr-only">Tìm mẫu</span><span data-icon="search"></span><input type="search" id="q" placeholder="Tìm theo tên mẫu"></label>
+      </div>
+      <div class="grid grid--3" id="cards" aria-live="polite"></div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="layout-template"></span></div>
+        <p class="state-block__title">Chưa có mẫu checklist</p>
+        <p class="state-block__text">Mẫu gồm các dòng việc và milestone gợi ý, được sao vào Event lúc cấp để đơn vị không phải lập lại từ đầu.</p>
+        <button type="button" class="btn" id="btn-create-empty" data-roles="admin"><span data-icon="plus"></span>Tạo mẫu</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="m-tpl" role="dialog" aria-modal="true" aria-labelledby="m-tpl-t" hidden>
+    <div class="modal modal--lg">
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-tpl-t">Tạo mẫu</h2><p class="modal__desc">Mỗi dòng là một việc sẽ thành task khi cấp Event.</p></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <form class="form" id="f-tpl" novalidate>
+        <div id="tpl-used"></div>
+        <div class="form-grid">
+          <div class="field span-2" id="fld-name"><label class="label" for="t-name">Tên mẫu<span class="req" aria-hidden="true">*</span></label><input class="input" id="t-name" placeholder="Ví dụ: Giải thể thao trong nhà thi đấu" aria-describedby="t-name-e"><p class="error-text" id="t-name-e" role="alert" hidden></p></div>
+          <div class="field" id="fld-items"><label class="label" for="t-items">Dòng việc<span class="req" aria-hidden="true">*</span></label><textarea class="textarea" id="t-items" rows="8" placeholder="Xin phép an ninh&#10;Phương án mưa" aria-describedby="t-items-h t-items-e"></textarea><p class="hint" id="t-items-h">Mỗi dòng một việc. Dòng trống bị bỏ qua.</p><p class="error-text" id="t-items-e" role="alert" hidden></p></div>
+          <div class="field"><label class="label" for="t-ms">Milestone gợi ý</label><textarea class="textarea" id="t-ms" rows="8" placeholder="Chốt kế hoạch&#10;Tổng duyệt" aria-describedby="t-ms-h"></textarea><p class="hint" id="t-ms-h">Không bắt buộc. Owner đặt ngày cho milestone sau khi Event được cấp.</p></div>
+        </div>
+        <div class="modal__foot"><button type="button" class="btn btn--outline" data-close-modal>Hủy</button><button type="submit" class="btn">Lưu mẫu</button></div>
+      </form>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+      var PILLS = [['Đang dùng', 'active'], ['Ngừng', 'inactive'], ['Tất cả', '']];
+      var filter = 'active', autoEmpty = false, editing = null;
+
+      function canEdit() { return D.can('template.manage'); }
+      function usedBy(t) { return D.events.filter(function (e) { return e.templateId === t.id; }); }
+      function lines(v) { return v.split('\n').map(function (s) { return s.trim(); }).filter(Boolean); }
+
+      function card(t, ctx) {
+        var evs = usedBy(t), visible = D.visibleEvents(), admin = canEdit();
+        return '<section class="card tpl-card" aria-labelledby="h-' + t.id + '">' +
+          '<div class="card__head"><h2 class="card__title" id="h-' + t.id + '">' + esc(t.name) + '</h2>' + D.badge('activeFlag', t.status) + '</div>' +
+          '<p class="text-xs muted">Cập nhật ' + D.fmtDate(t.updatedAt) + ' bởi ' + esc(D.person(t.by).name) + '</p>' +
+          '<p class="tpl-label">' + t.items.length + ' dòng việc thành task khi cấp Event</p><ol class="tpl-items">' + t.items.map(function (i) { return '<li>' + esc(i) + '</li>'; }).join('') + '</ol>' +
+          '<p class="tpl-label">Milestone gợi ý</p>' + (t.milestones.length ? '<div class="row row--wrap" style="gap:6px">' + t.milestones.map(function (m) { return '<span class="chip"><span data-icon="flag" data-icon-class="icon--sm"></span>' + esc(m) + '</span>'; }).join('') + '</div>' : '<p class="text-sm muted">Không có</p>') +
+          '<p class="tpl-label">Event đã dùng mẫu (' + evs.length + ')</p>' + (evs.length ? '<ul class="list">' + evs.map(function (e) {
+            var link = visible.indexOf(e) !== -1;
+            return '<li class="list__item" style="padding:6px 0"><span class="list__main">' + (link ? '<a class="link" href="s11-event-overview.html?event=' + e.id + '">' + esc(e.name) + '</a>' : esc(e.name)) + '<span class="list__meta" style="display:block">' + e.code + ' · cấp ' + D.fmtDate(e.createdAt) + '</span></span>' + D.badge('phase', e.phase, 'badge--sm') + '</li>';
+          }).join('') + '</ul>' : '<p class="text-sm muted">Chưa Event nào dùng mẫu này.</p>') +
+          (admin ? '<div class="tpl-card__foot"><button type="button" class="btn btn--sm btn--outline" data-edit="' + t.id + '"><span data-icon="pencil"></span>Sửa</button>' +
+            (t.status === 'active' ? '<button type="button" class="btn btn--sm btn--ghost" data-stop="' + t.id + '">Ngừng dùng</button>' : '<button type="button" class="btn btn--sm btn--ghost" data-resume="' + t.id + '"><span data-icon="refresh"></span>Dùng lại</button>') + '</div>' : '') +
+          '</section>';
+      }
+
+      function draw(ctx) {
+        var list = D.templates, q = UI.norm($('#q').value).trim();
+        $('#subtitle').textContent = list.filter(function (t) { return t.status === 'active'; }).length + ' mẫu đang dùng · ' + list.filter(function (t) { return t.status === 'inactive'; }).length + ' đã ngừng. Mẫu ngừng dùng thay vì xóa để Event cũ còn tên mẫu đã áp.';
+        $('#status-pills').innerHTML = PILLS.map(function (p) {
+          var on = p[1] === filter, n = list.filter(function (t) { return !p[1] || t.status === p[1]; }).length;
+          return '<button type="button" class="pill' + (on ? ' is-active' : '') + '" data-pill="' + p[1] + '" aria-pressed="' + on + '">' + p[0] + '<span class="pill__count">' + n + '</span></button>';
+        }).join('');
+        var shown = list.filter(function (t) { return (!filter || t.status === filter) && (!q || UI.norm(t.name).indexOf(q) !== -1); });
+        $('#cards').innerHTML = shown.length ? shown.map(function (t) { return card(t, ctx); }).join('') : '<p class="empty-inline" style="grid-column:1/-1">Không có mẫu phù hợp với bộ lọc.</p>';
+        if (!list.length && UI.getState() === 'data') { autoEmpty = true; UI.setState('empty'); }
+        else if (list.length && autoEmpty && UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+      }
+      UI.render(draw);
+      function redraw() { draw({ role: document.body.dataset.role, user: D.currentUser() }); UI.refresh(); }
+
+      function setErr(key, msg) {
+        $('#fld-' + key).classList.toggle('has-error', !!msg);
+        $('#t-' + key).setAttribute('aria-invalid', String(!!msg));
+        var e = $('#t-' + key + '-e'); e.hidden = !msg; e.innerHTML = msg ? UI.icon('alert-triangle') + esc(msg) : '';
+      }
+      function openForm(t) {
+        if (!canEdit()) return;
+        editing = t || null;
+        $('#m-tpl-t').textContent = t ? 'Sửa ' + t.name : 'Tạo mẫu';
+        $('#t-name').value = t ? t.name : ''; $('#t-items').value = t ? t.items.join('\n') : ''; $('#t-ms').value = t ? t.milestones.join('\n') : '';
+        var n = t ? usedBy(t).length : 0;
+        $('#tpl-used').innerHTML = n ? '<div class="alert alert--warning" style="margin-bottom:14px"><span data-icon="alert-triangle"></span><span>' + n + ' Event đã dùng mẫu này. Thay đổi chỉ áp dụng cho Event cấp sau; task của các Event đó giữ nguyên.</span></div>' : '';
+        setErr('name', ''); setErr('items', '');
+        UI.openModal('m-tpl');
+      }
+      $('#f-tpl').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var name = $('#t-name').value.trim(), items = lines($('#t-items').value);
+        var dup = D.templates.some(function (x) { return x !== editing && UI.norm(x.name) === UI.norm(name); });
+        setErr('name', !name ? 'Nhập tên mẫu.' : dup ? 'Đã có mẫu tên này.' : '');
+        setErr('items', !items.length ? 'Nhập ít nhất một dòng việc.' : '');
+        var bad = $('#m-tpl [aria-invalid="true"]'); if (bad) { bad.focus(); return; }
+        var t = editing || { id: 'tpl-n' + Date.now(), status: 'active' };
+        t.name = name; t.items = items; t.milestones = lines($('#t-ms').value); t.updatedAt = D.TODAY; t.by = D.currentUser().id;
+        if (!editing) { D.templates.push(t); filter = 'active'; }
+        UI.closeModal('m-tpl'); redraw();
+        UI.toast(editing ? 'Đã lưu ' + name + '. Event đã cấp không thay đổi.' : 'Đã tạo mẫu ' + name + '. Coordinator chọn được khi cấp Event.', 'success');
+      });
+
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-edit], [data-stop], [data-resume], [data-pill], #btn-create, #btn-create-empty');
+        if (!t) return;
+        if (t.dataset.pill !== undefined) { filter = t.dataset.pill; redraw(); return; }
+        if (t.dataset.edit) { openForm(D.byId(D.templates, t.dataset.edit)); return; }
+        if (t.dataset.resume) { var r = D.byId(D.templates, t.dataset.resume); r.status = 'active'; r.updatedAt = D.TODAY; redraw(); UI.toast(r.name + ' đã dùng lại, có trong danh sách chọn khi cấp Event.', 'success'); return; }
+        if (t.dataset.stop) {
+          var tp = D.byId(D.templates, t.dataset.stop), n = usedBy(tp).length;
+          UI.confirm({ title: 'Ngừng dùng "' + esc(tp.name) + '"?', body: 'Mẫu không còn trong danh sách chọn khi cấp Event. ' + (n ? n + ' Event đã dùng mẫu vẫn giữ task và tên mẫu đã áp.' : 'Chưa Event nào dùng mẫu này.') + ' Có thể dùng lại sau.', confirmText: 'Ngừng dùng', cancelText: 'Giữ mẫu' }).then(function (res) {
+            if (!res.ok) return;
+            tp.status = 'inactive'; tp.updatedAt = D.TODAY; redraw(); UI.toast('Đã ngừng dùng ' + tp.name + '.', 'info');
+          });
+          return;
+        }
+        if (UI.getState() === 'empty') UI.setState('data');
+        openForm(null);
+      });
+      $('#q').addEventListener('input', redraw);
+    })();
+  </script>
+</body>
+</html>

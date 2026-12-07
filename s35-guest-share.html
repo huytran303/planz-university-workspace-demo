@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chia sẻ cho khách · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .share-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 4px 16px; }
+    .share-items .list__item { border-bottom: 1px solid var(--color-stroke1-app); }
+    .share-items .list__main { flex: 1; min-width: 0; }
+    .segmented { align-self: flex-start; }
+  </style>
+</head>
+<body data-screen="s35s" data-event="ev-01">
+
+  <div class="page" data-state-root data-skeleton="table">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="share"></span>
+        <div>
+          <h1 class="page-title">Chia sẻ cho khách</h1>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+      <div class="page-header__actions" id="head-actions"></div>
+    </div>
+
+    <div data-state-view="data" class="stack">
+      <div id="banners" class="stack stack--sm"></div>
+      <section class="card" aria-labelledby="it-h">
+        <div class="card__head"><h2 class="card__title" id="it-h"><span data-icon="link"></span>Mục có thể chia sẻ</h2><span class="card__subtitle">Chỉ mục đã bỏ cờ nội bộ</span></div>
+        <ul class="list share-items" id="items"></ul>
+        <p class="hint" style="margin-top:10px">File mới mặc định là nội bộ. Bỏ cờ nội bộ ở tab Tệp nếu muốn chia sẻ. Note, ngân sách, expense và đề nghị mua không chia sẻ được.</p>
+      </section>
+        <section class="stack" id="scope" aria-labelledby="sh-h">
+          <div class="row row--between row--wrap">
+            <h2 class="section-title" id="sh-h" style="margin:0">Lời mời đã gửi</h2>
+            <div class="toolbar__filters" data-filter="status" role="group" aria-label="Lọc theo trạng thái" id="pills"></div>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th scope="col" class="col-title">Mục chia sẻ</th><th scope="col">Khách</th><th scope="col">Quyền</th><th scope="col">Hết hạn</th><th scope="col">Bình luận</th><th scope="col">Trạng thái</th><th scope="col"><span class="sr-only">Thao tác</span></th></tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <div class="table-foot"><p class="text-xs muted">Thu hồi có hiệu lực ngay ở lần khách tải trang tiếp theo.</p><div data-pagination></div></div>
+        </section>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="share"></span></div>
+        <p class="state-block__title">Chưa chia sẻ mục nào cho khách</p>
+        <p class="state-block__text">Chỉ mục đã bỏ cờ nội bộ mới chia sẻ được: landing đã publish, một file, hoặc tiến độ milestone không kèm hạn mức.</p>
+        <button type="button" class="btn" data-invite="" id="btn-invite-empty"><span data-icon="send"></span>Mời khách</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Invite guest -->
+  <div class="overlay" id="m-invite" role="dialog" aria-modal="true" aria-labelledby="m-invite-t" hidden>
+    <div class="modal">
+      <div class="modal__head"><div><h2 class="modal__title" id="m-invite-t">Mời khách xem một mục</h2><p class="modal__desc" id="m-invite-d"></p></div><button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button></div>
+      <form class="stack" id="f-invite" novalidate onsubmit="return false">
+        <div class="field" id="fi-item"><label class="label" for="i-item">Mục chia sẻ<span class="req" aria-hidden="true">*</span></label><select class="select" id="i-item"></select></div>
+        <div class="field" id="fi-email"><label class="label" for="i-email">Email khách<span class="req" aria-hidden="true">*</span></label><input class="input" type="email" id="i-email" placeholder="ten@vidu.vn" aria-describedby="i-email-e"><p class="error-text" id="i-email-e" role="alert" hidden><span data-icon="alert-triangle"></span><span></span></p></div>
+        <div class="field" id="fi-exp"><label class="label" for="i-exp">Hết hạn ngày<span class="req" aria-hidden="true">*</span></label><input class="input" type="date" id="i-exp" aria-describedby="i-exp-h i-exp-e"><p class="hint" id="i-exp-h">Sau ngày này link tự hết hiệu lực.</p><p class="error-text" id="i-exp-e" role="alert" hidden><span data-icon="alert-triangle"></span><span></span></p></div>
+        <fieldset class="field"><legend class="label">Quyền</legend>
+          <div class="segmented"><label><input type="radio" name="i-perm" checked><span>Chỉ xem</span></label></div>
+          <p class="hint">Khách không sửa, không tải bản nội bộ và không thấy số tiền.</p></fieldset>
+        <div class="field"><label class="switch"><input type="checkbox" id="i-comments"><span class="switch__track"></span>Cho phép khách bình luận</label><p class="hint">Phản hồi của khách gắn với đúng bản đang chia sẻ, không phải chữ ký.</p></div>
+      </form>
+      <div class="modal__foot"><button type="button" class="btn btn--outline" data-close-modal>Hủy</button><button type="button" class="btn" id="btn-send-invite"><span data-icon="send"></span>Gửi lời mời</button></div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+      var LEADS = ['orgowner', 'admin', 'coordinator'];
+      var PILLS = [['Tất cả', '', true], ['Đang hiệu lực', 'active'], ['Hết hạn', 'expired'], ['Đã thu hồi', 'revoked']];
+      var table = null, autoEmpty = false;
+      D.shares.forEach(function (s) {
+        if (s.itemKey) return;
+        var f = s.item === 'file' && D.files.filter(function (x) { return x.name === s.itemLabel; })[0];
+        s.itemKey = s.item + (f ? ':' + f.id : '');
+      });
+
+      function pad(n) { return (n < 10 ? '0' : '') + n; }
+      function nowIso() { var d = new Date(); return D.TODAY + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+      function addDays(iso, n) { var d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+      function ev() { return UI.event; }
+      function role() { return document.body.dataset.role; }
+      function isOwner() { var m = D.eventMember(ev().id, D.currentUser().id); return !!(m && m.role === 'owner'); }
+      function canRevoke() { return isOwner() || role() === 'admin'; }
+      function shares() {
+        return D.shares.filter(function (s) {
+          if (s.status === 'active' && s.expiresAt < D.TODAY) s.status = 'expired';
+          return s.eventId === ev().id;
+        });
+      }
+
+      // Items an Event Owner may share; internal files are listed but locked.
+      function items() {
+        var e = ev(), out = [];
+        var lp = D.landingVersions.filter(function (l) { return l.eventId === e.id && l.status === 'published'; })[0];
+        out.push(lp ? { key: 'landing', label: 'Landing đã publish (bản ' + lp.v + ')', version: 'bản ' + lp.v, icon: 'globe' }
+          : { key: 'landing', label: 'Landing', icon: 'globe', locked: 'Chưa có bản landing đã publish.' });
+        D.files.filter(function (f) { return f.eventId === e.id; }).forEach(function (f) {
+          out.push({ key: 'file', fileId: f.id, label: f.name, version: 'bản tải lên ' + D.fmtDate(f.at), icon: 'file-text', sub: f.size, locked: f.internal ? 'File đang đánh dấu nội bộ.' : null });
+        });
+        var ms = D.milestones.filter(function (m) { return m.eventId === e.id; });
+        out.push(ms.length ? { key: 'milestones', label: 'Tiến độ milestone', version: 'cập nhật ' + D.fmtDate(D.TODAY), icon: 'flag', sub: ms.length + ' milestone, không kèm hạn mức' }
+          : { key: 'milestones', label: 'Tiến độ milestone', icon: 'flag', locked: 'Event chưa có milestone.' });
+        return out;
+      }
+      function itemId(it) { return it.key + (it.fileId ? ':' + it.fileId : ''); }
+
+      function render(ctx) {
+        var e = ev(), list = shares(), owner = isOwner();
+        if (!owner && LEADS.indexOf(ctx.role) === -1) { UI.setState('forbidden'); return; }
+        if (UI.getState() === 'forbidden') UI.setState('data');
+        $('#subtitle').textContent = e.code + ' · Event Owner chia từng mục cho khách bằng lời mời có hạn';
+        $('#head-actions').innerHTML = owner ? '<button type="button" class="btn" data-invite=""><span data-icon="send"></span>Mời khách</button>' : '';
+        $('#btn-invite-empty').hidden = !owner;
+        $('#banners').innerHTML = owner ? '' : '<div class="alert alert--info"><span data-icon="info"></span><span>Chỉ Event Owner tạo lời mời. ' + (canRevoke() ? 'Workspace Admin xem và thu hồi được link đang hiệu lực.' : 'Bạn chỉ xem danh sách.') + '</span></div>';
+
+        $('#items').innerHTML = items().map(function (it) {
+          var act = (it.locked || !owner) ? '' : '<button type="button" class="btn btn--sm btn--outline" data-invite="' + itemId(it) + '">Mời</button>';
+          var meta = it.locked ? '<span class="lock-text"><span data-icon="lock"></span>' + esc(it.locked) + ' Không chia sẻ được.</span>' : esc(it.sub || it.version);
+          return '<li class="list__item"><span data-icon="' + it.icon + '"></span><span class="list__main"><span class="list__title" style="display:block">' + esc(it.label) + '</span><span class="list__meta">' + meta + '</span></span>' + act + '</li>';
+        }).join('');
+
+        var active = $('#pills .is-active'), cur = active ? active.dataset.value : '';
+        $('#pills').innerHTML = PILLS.map(function (p) {
+          var n = list.filter(function (s) { return !p[1] || s.status === p[1]; }).length, on = p[1] === cur;
+          return '<button type="button" class="pill' + (on ? ' is-active' : '') + '" data-value="' + p[1] + '"' + (p[2] ? ' data-default' : '') + ' aria-pressed="' + on + '">' + p[0] + '<span class="pill__count">' + n + '</span></button>';
+        }).join('');
+
+        $('#rows').innerHTML = list.slice().reverse().map(function (s) {
+          var live = s.status === 'active';
+          var cm = (owner && live) ? '<label class="switch"><input type="checkbox" data-comments="' + s.id + '"' + (s.comments ? ' checked' : '') + '><span class="switch__track"></span><span class="sr-only">Bình luận cho ' + esc(s.itemLabel) + '</span>' + (s.comments ? 'Bật' : 'Tắt') + '</label>' : (s.comments ? 'Bật' : 'Tắt');
+          return '<tr data-row data-f-status="' + s.status + '" class="' + (live ? '' : 'is-muted') + '" data-search="' + esc(s.itemLabel + ' ' + s.guestEmail) + '">' +
+            '<td><div class="cell-title">' + esc(s.itemLabel) + '</div><div class="cell-sub">' + esc(D.person(s.by).name) + ' gửi ' + D.fmtDate(s.at) + (s.version ? ' · ' + esc(s.version) : '') + '</div></td>' +
+            '<td>' + esc(s.guestEmail) + '</td><td class="nowrap">Chỉ xem</td>' +
+            '<td class="nowrap">' + D.fmtDate(s.expiresAt) + '</td><td>' + cm + '</td>' +
+            '<td>' + D.badge('share', s.status) + (s.revokedAt ? '<div class="cell-sub">' + D.fmtDateTime(s.revokedAt) + '</div>' : '') + '</td>' +
+            '<td><div class="row" style="justify-content:flex-end;gap:6px;flex-wrap:nowrap"><a class="btn btn--sm btn--ghost btn--icon" href="s35-guest-view.html?share=' + s.id + '" aria-label="Xem như khách" data-tooltip="Xem như khách"><span data-icon="eye"></span></a>' +
+            (live && canRevoke() ? '<button type="button" class="btn btn--sm btn--danger-outline" data-revoke="' + s.id + '">Thu hồi</button>' : '') + '</div></td></tr>';
+        }).join('');
+        if (!table) table = UI.bindTable('#scope', { pageSize: 8 }); else table.refresh();
+
+        if (!list.length && UI.getState() === 'data') { autoEmpty = true; UI.setState('empty'); }
+        else if (list.length && autoEmpty && UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+      }
+      function rerender() { render({ role: role(), user: D.currentUser() }); UI.refresh(); }
+      UI.render(render);
+
+      // ---------------- Invite ----------------
+      function openInvite(preset) {
+        var opts = items().filter(function (it) { return !it.locked; });
+        $('#m-invite-d').textContent = ev().name + ' · khách chỉ thấy đúng mục này, không thấy số tiền, note hay file nội bộ.';
+        $('#i-item').innerHTML = opts.map(function (it) { return '<option value="' + itemId(it) + '"' + (itemId(it) === preset ? ' selected' : '') + '>' + esc(it.label) + '</option>'; }).join('');
+        $('#i-email').value = ''; $('#i-exp').value = addDays(D.TODAY, 14); $('#i-exp').min = addDays(D.TODAY, 1); $('#i-comments').checked = false;
+        ['email', 'exp'].forEach(function (k) { setErr(k, ''); });
+        UI.openModal('m-invite');
+      }
+      function setErr(k, msg) {
+        var f = $('#fi-' + k), inp = $('#i-' + k);
+        f.classList.toggle('has-error', !!msg); inp.setAttribute('aria-invalid', String(!!msg));
+        $('#i-' + k + '-e').hidden = !msg; $('#i-' + k + '-e span:last-child').textContent = msg;
+      }
+      function sendInvite(btn) {
+        var id = $('#i-item').value, email = $('#i-email').value.trim().toLowerCase(), exp = $('#i-exp').value;
+        var it = items().filter(function (x) { return itemId(x) === id; })[0];
+        var dup = shares().some(function (s) { return s.status === 'active' && s.guestEmail === email && s.itemKey === id; });
+        var eErr = !email ? 'Nhập email khách.' : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? 'Email chưa đúng định dạng.' : dup ? 'Khách này đã có link đang hiệu lực cho mục này.' : '';
+        var xErr = !exp ? 'Chọn ngày hết hạn.' : exp <= D.TODAY ? 'Ngày hết hạn phải sau hôm nay.' : '';
+        setErr('email', eErr); setErr('exp', xErr);
+        if (eErr || xErr) { (eErr ? $('#i-email') : $('#i-exp')).focus(); return; }
+        UI.setLoading(btn, true);
+        setTimeout(function () {
+          UI.setLoading(btn, false);
+          D.shares.push({ id: 'sh-' + Date.now(), eventId: ev().id, item: it.key, itemKey: id, itemLabel: it.label, version: it.version, guestEmail: email, expiresAt: exp, status: 'active', comments: $('#i-comments').checked, by: D.currentUser().id, at: D.TODAY });
+          UI.closeModal('m-invite');
+          if (UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+          rerender();
+          UI.toast('Đã gửi lời mời tới ' + email + '. Link hết hạn ' + D.fmtDate(exp) + '.', 'success');
+        }, 500);
+      }
+      function revoke(id) {
+        var s = D.byId(D.shares, id);
+        UI.confirm({ title: 'Thu hồi link của ' + s.guestEmail + '?', danger: true, confirmText: 'Thu hồi', cancelText: 'Giữ link',
+          body: 'Khách mất quyền xem "' + esc(s.itemLabel) + '" ngay ở lần tải trang tiếp theo. Phản hồi khách đã gửi vẫn được giữ.' })
+          .then(function (res) {
+            if (!res.ok) return;
+            s.status = 'revoked'; s.revokedAt = nowIso();
+            D.audit.unshift({ id: 'au-' + Date.now(), at: s.revokedAt, actorId: D.currentUser().id, action: 'member.revoke', target: ev().id, version: null, detail: 'Thu hồi link khách ' + s.guestEmail + ' cho mục ' + s.itemLabel });
+            rerender();
+            UI.toast('Đã thu hồi. Link không còn mở được.', 'info');
+          });
+      }
+
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-invite], [data-revoke], #btn-send-invite');
+        if (!t || t.disabled) return;
+        if (t.id === 'btn-send-invite') sendInvite(t);
+        else if (t.hasAttribute('data-invite')) openInvite(t.dataset.invite);
+        else revoke(t.dataset.revoke);
+      });
+      document.addEventListener('change', function (e) {
+        if (!e.target.dataset.comments) return;
+        var s = D.byId(D.shares, e.target.dataset.comments);
+        s.comments = e.target.checked;
+        rerender();
+        UI.toast(s.comments ? 'Đã bật bình luận cho khách.' : 'Đã tắt bình luận. Bình luận cũ vẫn giữ.', 'info');
+      });
+    })();
+  </script>
+</body>
+</html>

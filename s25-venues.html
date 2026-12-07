@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Phòng và sân · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body data-screen="s25">
+
+  <div class="page" data-state-root data-skeleton="table">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="map-pin"></span>
+        <div>
+          <h1 class="page-title">Phòng và sân</h1>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+      <div class="page-header__actions">
+        <a class="btn btn--outline" href="s26-bookings.html"><span data-icon="calendar-clock"></span>Lịch đặt chỗ</a>
+        <button type="button" class="btn" id="btn-create" data-roles="facilities admin"><span data-icon="plus"></span>Thêm chỗ</button>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack" id="scope">
+      <div class="alert" id="readonly-note" data-hide-roles="facilities admin"><span data-icon="info"></span><span>Bạn đang xem danh sách. Chỉ Facilities và Workspace Admin thêm, sửa hoặc ngừng phòng và sân.</span></div>
+      <div class="toolbar">
+        <div class="toolbar__filters">
+          <div class="toolbar__filters" data-filter="status" role="group" aria-label="Lọc theo trạng thái" id="status-pills"></div>
+          <label class="sr-only" for="f-kind">Loại chỗ</label>
+          <select class="pill" id="f-kind" data-filter="kind"></select>
+        </div>
+        <label class="search"><span class="sr-only">Tìm phòng hoặc sân</span><span data-icon="search"></span><input type="search" data-search placeholder="Tìm theo tên"></label>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr>
+            <th scope="col" class="col-title">Tên chỗ</th><th scope="col">Loại</th><th scope="col" class="col-num">Sức chứa</th>
+            <th scope="col">Trạng thái</th><th scope="col">Đặt chỗ đã xác nhận sắp tới</th><th scope="col">Ghi chú</th>
+            <th scope="col" data-roles="facilities admin"><span class="sr-only">Thao tác</span></th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="table-foot">
+        <p class="text-xs muted">Ngừng một chỗ không xóa đặt chỗ đã xác nhận. Còn đặt chỗ trong tương lai thì chỉ ngừng được từ ngày sau đặt chỗ cuối.</p>
+        <div data-pagination></div>
+      </div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="map-pin"></span></div>
+        <p class="state-block__title">Chưa có phòng hoặc sân nào</p>
+        <p class="state-block__text">Facilities khai báo phòng, hội trường, sân để các Event đặt chỗ nội bộ và được xác nhận giờ dùng.</p>
+        <button type="button" class="btn" id="btn-create-empty" data-roles="facilities admin"><span data-icon="plus"></span>Thêm chỗ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create / edit venue -->
+  <div class="overlay" id="m-venue" role="dialog" aria-modal="true" aria-labelledby="m-venue-t" hidden>
+    <div class="modal">
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-venue-t">Thêm chỗ</h2><p class="modal__desc">Tên không trùng với chỗ khác trong workspace.</p></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <form class="form" id="f-venue" novalidate>
+        <div class="form-grid">
+          <div class="field span-2" id="fld-name"><label class="label" for="v-name">Tên chỗ<span class="req" aria-hidden="true">*</span></label><input class="input" id="v-name" placeholder="Ví dụ: Hội trường B" aria-describedby="v-name-e"><p class="error-text" id="v-name-e" role="alert" hidden></p></div>
+          <div class="field"><label class="label" for="v-kind">Loại<span class="req" aria-hidden="true">*</span></label><select class="select" id="v-kind"></select></div>
+          <div class="field" id="fld-cap"><label class="label" for="v-cap">Sức chứa<span class="req" aria-hidden="true">*</span></label><div class="input-affix"><input class="input num" id="v-cap" inputmode="numeric" aria-describedby="v-cap-e"><span class="input-affix__suffix">người</span></div><p class="error-text" id="v-cap-e" role="alert" hidden></p></div>
+          <fieldset class="field span-2"><legend class="label">Trạng thái</legend>
+            <div class="segmented"><label><input type="radio" name="v-status" value="active" checked><span>Đang dùng</span></label><label><input type="radio" name="v-status" value="inactive"><span>Ngừng</span></label></div>
+          </fieldset>
+          <div class="span-2 stack stack--sm" id="stop-box" hidden>
+            <div class="alert alert--warning"><span data-icon="alert-triangle"></span><div><p class="alert__title" id="stop-title"></p><ul id="stop-list" style="margin:4px 0 0;padding-left:18px"></ul><p style="margin-top:6px">Muốn ngừng ngay thì hủy xác nhận các đặt chỗ này ở <a class="link" href="s26-bookings.html">Lịch đặt chỗ</a> trước. Nếu không, chỗ chỉ ngừng được từ ngày sau đặt chỗ cuối.</p></div></div>
+            <div class="field" id="fld-stop"><label class="label" for="v-stop">Ngừng từ ngày<span class="req" aria-hidden="true">*</span></label><input class="input" id="v-stop" type="date" style="max-width:240px" aria-describedby="v-stop-h v-stop-e"><p class="hint" id="v-stop-h"></p><p class="error-text" id="v-stop-e" role="alert" hidden></p></div>
+          </div>
+          <div class="field span-2"><label class="label" for="v-note">Ghi chú</label><textarea class="textarea" id="v-note" placeholder="Ví dụ: Có máy chiếu, điện 3 pha"></textarea></div>
+        </div>
+        <div class="modal__foot"><button type="button" class="btn btn--outline" data-close-modal>Hủy</button><button type="submit" class="btn" id="v-save">Lưu</button></div>
+      </form>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+      var PILLS = [['Đang dùng', 'active', true], ['Ngừng', 'inactive'], ['Tất cả', '']];
+      var table = null, autoEmpty = false, editing = null;
+
+      function addDays(iso, n) { var d = new Date(iso.slice(0, 10) + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+      function canEdit() { return D.can('venue.manage'); }
+      // Confirmed bookings that have not ended yet (they block an immediate stop).
+      function futureConfirmed(venueId) {
+        return D.bookings.filter(function (b) { return b.venueId === venueId && b.status === 'confirmed' && b.end.slice(0, 10) >= D.TODAY; })
+          .sort(function (a, b) { return a.start > b.start ? 1 : -1; });
+      }
+      function lastEnd(list) { return list.reduce(function (m, b) { return b.end > m ? b.end : m; }, '').slice(0, 10); }
+      function eventLabel(b) { var ev = D.event(b.eventId); return ev ? ev.name : 'Event khác'; }
+      function bookingTime(b) { return D.fmtDateTime(b.start) + ' – ' + (b.start.slice(0, 10) === b.end.slice(0, 10) ? b.end.slice(11, 16) : D.fmtDateTime(b.end)); }
+      function effectiveStatus(v) { return v.stopFrom && v.stopFrom <= D.TODAY ? 'inactive' : v.status; }
+
+      function fieldError(fld, input, errEl, msg) {
+        $(fld).classList.toggle('has-error', !!msg);
+        $(input).setAttribute('aria-invalid', String(!!msg));
+        var e = $(errEl); e.hidden = !msg; e.innerHTML = msg ? UI.icon('alert-triangle') + esc(msg) : '';
+      }
+
+      function draw(ctx) {
+        var list = D.venues;
+        var active = list.filter(function (v) { return effectiveStatus(v) === 'active'; }).length;
+        $('#subtitle').textContent = list.length + ' chỗ nội bộ · ' + active + ' đang dùng. Event đặt chỗ ở tab Chỗ, Facilities xác nhận.';
+
+        $('#status-pills').innerHTML = PILLS.map(function (p) {
+          var n = list.filter(function (v) { return !p[1] || effectiveStatus(v) === p[1]; }).length;
+          return '<button type="button" class="pill' + (p[2] ? ' is-active' : '') + '" data-value="' + p[1] + '"' + (p[2] ? ' data-default' : '') + ' aria-pressed="' + !!p[2] + '">' + p[0] + '<span class="pill__count">' + n + '</span></button>';
+        }).join('');
+        $('#f-kind').innerHTML = '<option value="">Mọi loại</option>' + Object.keys(D.labels.venueKind).map(function (k) { return '<option value="' + k + '">' + D.labels.venueKind[k] + '</option>'; }).join('');
+
+        $('#rows').innerHTML = list.map(function (v) {
+          var st = effectiveStatus(v), fut = futureConfirmed(v.id);
+          var next = fut[0];
+          var upcoming = fut.length
+            ? '<a class="link" href="s26-bookings.html?venue=' + v.id + '">' + fut.length + ' đặt chỗ</a><div class="cell-sub">Gần nhất ' + D.fmtDate(next.start) + ' · ' + esc(eventLabel(next)) + '</div>'
+            : '<span class="muted">Không có</span>';
+          var stSub = v.stopFrom && st === 'active' ? '<div class="cell-sub">Ngừng từ ' + D.fmtDate(v.stopFrom) + '</div>' : '';
+          return '<tr data-row class="' + (st === 'inactive' ? 'is-muted' : '') + '" data-f-status="' + st + '" data-f-kind="' + v.kind + '" data-search="' + esc(v.name) + '">' +
+            '<td><div class="cell-title">' + esc(v.name) + '</div></td>' +
+            '<td class="nowrap">' + D.labels.venueKind[v.kind] + '</td>' +
+            '<td class="num">' + v.capacity.toLocaleString('vi-VN') + '</td>' +
+            '<td>' + D.badge('activeFlag', st) + stSub + '</td>' +
+            '<td>' + upcoming + '</td>' +
+            '<td class="text-sm">' + (v.note ? esc(v.note) : '<span class="muted">—</span>') + '</td>' +
+            '<td data-roles="facilities admin"><button type="button" class="btn btn--sm btn--outline" data-edit="' + v.id + '" aria-label="Sửa ' + esc(v.name) + '"><span data-icon="pencil"></span>Sửa</button></td></tr>';
+        }).join('');
+
+        if (!table) table = UI.bindTable('#scope', { pageSize: 10 });
+        else table.refresh();
+
+        if (!list.length && UI.getState() === 'data') { autoEmpty = true; UI.setState('empty'); }
+        else if (list.length && autoEmpty && UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+      }
+      UI.render(draw);
+
+      // ---------------- Modal ----------------
+      function statusValue() { return $('input[name="v-status"]:checked').value; }
+      function syncStopBox() {
+        var fut = editing ? futureConfirmed(editing.id) : [];
+        var show = statusValue() === 'inactive' && fut.length > 0;
+        $('#stop-box').hidden = !show;
+        if (!show) return;
+        var min = addDays(lastEnd(fut), 1);
+        $('#stop-title').textContent = editing.name + ' còn ' + fut.length + ' đặt chỗ đã xác nhận trong tương lai';
+        $('#stop-list').innerHTML = fut.map(function (b) { return '<li>' + esc(eventLabel(b)) + ' · ' + bookingTime(b) + '</li>'; }).join('');
+        $('#v-stop').min = min;
+        if (!$('#v-stop').value) $('#v-stop').value = editing.stopFrom || min;
+        $('#v-stop-h').textContent = 'Sớm nhất ' + D.fmtDate(min) + ', ngày sau đặt chỗ cuối. Đến ngày đó chỗ vẫn dùng được cho các đặt chỗ đã xác nhận.';
+      }
+      function openForm(v) {
+        if (!canEdit()) return;
+        editing = v || null;
+        $('#m-venue-t').textContent = v ? 'Sửa ' + v.name : 'Thêm chỗ';
+        $('#v-kind').innerHTML = Object.keys(D.labels.venueKind).map(function (k) { return '<option value="' + k + '">' + D.labels.venueKind[k] + '</option>'; }).join('');
+        $('#v-name').value = v ? v.name : '';
+        $('#v-kind').value = v ? v.kind : 'room';
+        $('#v-cap').value = v ? v.capacity : '';
+        $('#v-note').value = v ? v.note : '';
+        $('#v-stop').value = '';
+        var st = v ? (v.stopFrom ? 'inactive' : effectiveStatus(v)) : 'active';
+        $('input[name="v-status"][value="' + st + '"]').checked = true;
+        ['#fld-name', '#fld-cap', '#fld-stop'].forEach(function (f) { $(f).classList.remove('has-error'); });
+        ['#v-name-e', '#v-cap-e', '#v-stop-e'].forEach(function (e) { $(e).hidden = true; });
+        syncStopBox();
+        UI.openModal('m-venue');
+      }
+      function save(e) {
+        e.preventDefault();
+        var name = $('#v-name').value.trim(), cap = parseInt(String($('#v-cap').value).replace(/\D/g, ''), 10), status = statusValue();
+        var dup = D.venues.some(function (x) { return x !== editing && UI.norm(x.name) === UI.norm(name); });
+        var errName = !name ? 'Nhập tên chỗ.' : dup ? 'Đã có chỗ tên "' + name + '" trong workspace.' : '';
+        var errCap = !cap || cap < 1 ? 'Nhập sức chứa từ 1 người trở lên.' : '';
+        fieldError('#fld-name', '#v-name', '#v-name-e', errName);
+        fieldError('#fld-cap', '#v-cap', '#v-cap-e', errCap);
+        var fut = editing ? futureConfirmed(editing.id) : [], stopFrom = null, errStop = '';
+        if (status === 'inactive' && fut.length) {
+          var min = addDays(lastEnd(fut), 1);
+          stopFrom = $('#v-stop').value;
+          if (!stopFrom) errStop = 'Chọn ngày bắt đầu ngừng.';
+          else if (stopFrom < min) errStop = 'Còn đặt chỗ đã xác nhận đến ' + D.fmtDate(lastEnd(fut)) + '. Chỉ ngừng được từ ' + D.fmtDate(min) + '.';
+          fieldError('#fld-stop', '#v-stop', '#v-stop-e', errStop);
+        }
+        if (errName || errCap || errStop) { var bad = $('#m-venue [aria-invalid="true"]'); if (bad) bad.focus(); return; }
+
+        var v = editing || { id: 'vn-' + (D.venues.length + 1 < 10 ? '0' : '') + (D.venues.length + 1) };
+        v.name = name; v.kind = $('#v-kind').value; v.capacity = cap; v.note = $('#v-note').value.trim();
+        var msg;
+        if (status === 'inactive' && stopFrom) { v.status = 'active'; v.stopFrom = stopFrom; msg = 'Đã hẹn ngừng ' + name + ' từ ' + D.fmtDate(stopFrom) + '. Các đặt chỗ đã xác nhận vẫn giữ.'; }
+        else { v.status = status; v.stopFrom = null; msg = editing ? (status === 'inactive' ? 'Đã ngừng ' + name + '. Event không chọn được chỗ này cho đặt chỗ mới.' : 'Đã lưu ' + name + '.') : 'Đã thêm ' + name + '.'; }
+        if (!editing) D.venues.push(v);
+        UI.closeModal('m-venue');
+        rerender();
+        UI.toast(msg, 'success');
+      }
+      function rerender() { draw({ role: document.body.dataset.role, user: D.currentUser() }); UI.refresh(); }
+
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-edit], #btn-create, #btn-create-empty');
+        if (!t) return;
+        if (t.dataset.edit) openForm(D.byId(D.venues, t.dataset.edit));
+        else { if (UI.getState() === 'empty') UI.setState('data'); openForm(null); }
+      });
+      document.addEventListener('change', function (e) { if (e.target.name === 'v-status') syncStopBox(); });
+      $('#f-venue').addEventListener('submit', save);
+    })();
+  </script>
+</body>
+</html>

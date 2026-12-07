@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thành viên workspace · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .unit-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .row-actions { display: flex; gap: 6px; justify-content: flex-end; align-items: center; white-space: nowrap; }
+    #rows td { vertical-align: middle; }
+    .unit-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; padding: 12px; border: 1px solid var(--color-stroke3-app); border-radius: var(--radius-lg); }
+    .handover { border: 1px solid var(--color-stroke3-app); border-radius: var(--radius-lg); padding: 14px 16px; }
+    .handover__list { margin: 8px 0 12px; padding-left: 18px; font-size: 13px; }
+    .handover__list li + li { margin-top: 4px; }
+  </style>
+</head>
+<body data-screen="s21">
+
+  <div class="page" data-state-root data-skeleton="table">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="users"></span>
+        <div>
+          <h1 class="page-title">Thành viên workspace</h1>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+      <div class="page-header__actions">
+        <button type="button" class="btn" data-invite><span data-icon="plus"></span>Mời thành viên</button>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack" id="scope">
+      <div class="toolbar">
+        <div class="toolbar__filters" data-filter="status" role="group" aria-label="Lọc theo trạng thái mời" id="status-pills"></div>
+      </div>
+      <div class="toolbar">
+        <div class="toolbar__filters">
+          <label class="sr-only" for="f-role">Vai trò</label>
+          <select class="pill" id="f-role" data-filter="role"></select>
+          <label class="sr-only" for="f-unit">Đơn vị</label>
+          <select class="pill" id="f-unit" data-filter="unit"></select>
+        </div>
+        <label class="search"><span class="sr-only">Tìm thành viên</span><span data-icon="search"></span><input type="search" data-search placeholder="Tìm theo tên hoặc email"></label>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th scope="col" class="col-title">Tên và email</th><th scope="col">Vai trò workspace</th><th scope="col" class="col-unit">Đơn vị</th><th scope="col">Trạng thái mời</th><th scope="col"><span class="sr-only">Thao tác</span></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="table-foot">
+        <p class="text-xs muted">Event Owner và Event Member được gán trong từng Event. Thu hồi không xóa Event, yêu cầu, file hay sổ.</p>
+        <div data-pagination></div>
+      </div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="users"></span></div>
+        <p class="state-block__title">Workspace chưa có thành viên khác</p>
+        <p class="state-block__text">Mời Coordinator, Finance Officer, Advisor và người gửi của từng đơn vị để bắt đầu nhận yêu cầu.</p>
+        <button type="button" class="btn" data-invite><span data-icon="plus"></span>Mời thành viên</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Invite / change role -->
+  <div class="overlay" id="m-member" role="dialog" aria-modal="true" aria-labelledby="m-member-t" hidden>
+    <div class="modal">
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-member-t"></h2><p class="modal__desc" id="m-member-d"></p></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <form class="form" id="f-member" novalidate>
+        <div class="field" id="fm-email-f">
+          <label class="label" for="fm-email">Email<span class="req" aria-hidden="true">*</span></label>
+          <input class="input" id="fm-email" type="email" autocomplete="off" placeholder="ten@dhthienha.edu.vn" aria-describedby="fm-email-e">
+          <p class="error-text" id="fm-email-e" role="alert" hidden></p>
+        </div>
+        <div class="field" id="fm-role-f">
+          <label class="label" for="fm-role">Vai trò workspace<span class="req" aria-hidden="true">*</span></label>
+          <select class="select" id="fm-role" aria-describedby="fm-role-h fm-role-e"></select>
+          <p class="hint" id="fm-role-h"></p>
+          <p class="error-text" id="fm-role-e" role="alert" hidden></p>
+        </div>
+        <fieldset class="field" id="fm-units-f" hidden>
+          <legend class="label">Đơn vị<span class="req" aria-hidden="true">*</span></legend>
+          <div class="unit-pick" id="fm-units"></div>
+          <p class="hint" id="fm-units-h"></p>
+          <p class="error-text" id="fm-units-e" role="alert" hidden><span data-icon="alert-triangle"></span>Chọn ít nhất một đơn vị cho vai trò này.</p>
+        </fieldset>
+        <div class="modal__foot"><button type="button" class="btn btn--outline" data-close-modal>Hủy</button><button type="submit" class="btn" id="fm-submit"></button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Revoke: hand over before revoking (FR-05) -->
+  <div class="overlay" id="m-revoke" role="dialog" aria-modal="true" aria-labelledby="m-revoke-t" hidden>
+    <div class="modal modal--lg">
+      <div class="modal__head">
+        <div class="row" style="align-items:flex-start;gap:14px">
+          <span class="modal__icon modal__icon--danger"><span data-icon="log-out"></span></span>
+          <div><h2 class="modal__title" id="m-revoke-t"></h2><p class="modal__desc">Thu hồi đóng phiên làm việc và quyền của người này trong workspace. Không xóa Event, yêu cầu, file hay sổ. Những việc họ đang đứng tên phải có người nhận trước.</p></div>
+        </div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <div class="stack" id="rv-groups"></div>
+      <p class="hint" id="rv-reason" role="status" style="margin-top:12px"></p>
+      <div class="modal__foot">
+        <button type="button" class="btn btn--ghost" id="rv-me" style="margin-right:auto"><span data-icon="user"></span>Nhận tất cả về mình</button>
+        <button type="button" class="btn btn--outline" data-close-modal>Hủy</button>
+        <button type="button" class="btn btn--danger" id="rv-submit">Thu hồi quyền</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$, $$ = UI.$$;
+      var INVITE_ROLES = ['orgowner', 'admin', 'coordinator', 'advisor', 'requester', 'finance', 'facilities', 'approver'];
+      var UNIT_ROLES = ['requester', 'advisor'];
+      var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      var PILLS = [['Tất cả', '', true], ['Đã tham gia', 'accepted'], ['Chờ chấp nhận', 'pending'], ['Hết hạn', 'expired'], ['Đã thu hồi', 'revoked']];
+      var MOVED_LABEL = { gates: 'cổng chờ duyệt', events: 'Event', fund: 'dòng quỹ' };
+      var table = null, editing = null, revoking = null;
+
+      function roleLabel(id) { var r = D.byId(D.roles, id); return r ? r.label : id; }
+      function nowIso() { var d = new Date(); return D.TODAY + 'T' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+      function members() { return D.people.filter(function (p) { return p.wsRoles[0] !== 'guest'; }); }
+      function activeOwners() { return D.people.filter(function (p) { return p.wsRoles.indexOf('orgowner') !== -1 && p.invite === 'accepted'; }); }
+      function unitChips(role, ids) {
+        if (UNIT_ROLES.indexOf(role) === -1) return '<span class="muted">—</span>';
+        if (!ids || !ids.length) return '<span class="muted">Chưa gán</span>';
+        return '<span class="unit-chips">' + ids.map(function (id) { var u = D.unit(id); return '<span class="chip">' + esc(u.name) + (u.status === 'inactive' ? ' (ngừng)' : '') + '</span>'; }).join('') + '</span>';
+      }
+      function actionBtn(attr, id, label, cls, reason) {
+        return '<button type="button" class="btn btn--sm ' + cls + '" ' + attr + '="' + id + '"' + (reason ? ' data-reason="' + esc(reason) + '"' : '') + '>' + label + '</button>';
+      }
+
+      // ---------------- Rows ----------------
+      function personRow(p, ctx) {
+        var role = p.wsRoles[0], me = p.id === ctx.user.id, revoked = p.invite === 'revoked', acts = '', note = '';
+        if (!revoked) {
+          var lastOwner = role === 'orgowner' && activeOwners().length <= 1;
+          var editWhy = me ? 'Không tự đổi vai trò của chính mình. Nhờ Org Owner hoặc Workspace Admin khác.' : (role === 'orgowner' && ctx.role !== 'orgowner') ? 'Chỉ Org Owner đổi vai trò của Org Owner.' : null;
+          var revokeWhy = lastOwner ? 'Đây là Org Owner cuối của tổ chức. Mời thêm một Org Owner trước khi thu hồi.' : me ? 'Không tự thu hồi quyền của chính mình.' : (role === 'orgowner' && ctx.role !== 'orgowner') ? 'Chỉ Org Owner thu hồi Org Owner khác.' : null;
+          acts = '<button type="button" class="btn btn--sm btn--ghost btn--icon" data-edit="' + p.id + '" aria-label="Đổi vai trò của ' + esc(p.name) + '"' + (editWhy ? ' data-reason="' + esc(editWhy) + '"' : ' data-tooltip="Đổi vai trò"') + '><span data-icon="pencil"></span></button>' +
+            actionBtn('data-revoke', p.id, 'Thu hồi', 'btn--danger-outline', revokeWhy);
+          note = lastOwner ? 'Org Owner cuối, không thu hồi được' : me ? 'Không tự đổi vai trò hay tự thu hồi' : '';
+        }
+        return '<tr data-row' + (revoked ? ' class="is-muted"' : '') + ' data-f-status="' + p.invite + '" data-f-role="' + role + '" data-f-unit="' + p.unitIds.join(' ') + '" data-search="' + esc(p.name + ' ' + p.email) + '">' +
+          '<td><div class="row" style="gap:10px">' + D.avatar(p.id, 'sm') + '<div><div class="cell-title">' + esc(p.name) + (me ? ' (bạn)' : '') + '</div><div class="cell-sub">' + esc(p.email) + '</div></div></div></td>' +
+          '<td>' + roleLabel(role) + (note ? '<p class="hint" style="margin:2px 0 0">' + note + '</p>' : '') + '</td>' +
+          '<td>' + unitChips(role, p.unitIds) + '</td>' +
+          '<td>' + D.badge('invite', p.invite) + (p.revokedAt ? '<div class="cell-sub">' + D.fmtDate(p.revokedAt) + '</div>' : '') + '</td>' +
+          '<td><div class="row-actions">' + acts + '</div></td></tr>';
+      }
+      function inviteUnits(iv) { return iv.unitIds || (iv.unitId ? [iv.unitId] : []); }
+      function inviteRow(iv, i) {
+        var acts = iv.status === 'pending' ? actionBtn('data-cancel-invite', i, 'Thu hồi lời mời', 'btn--danger-outline')
+          : iv.status === 'expired' ? actionBtn('data-resend', i, 'Gửi lại', 'btn--outline') : '';
+        return '<tr data-row' + (iv.status === 'revoked' ? ' class="is-muted"' : '') + ' data-f-status="' + iv.status + '" data-f-role="' + iv.role + '" data-f-unit="' + inviteUnits(iv).join(' ') + '" data-search="' + esc(iv.email) + '">' +
+          '<td><div class="row" style="gap:10px"><span class="avatar avatar--sm avatar--t1" aria-hidden="true">' + UI.icon('user', 'icon--sm') + '</span><div><div class="cell-title">' + esc(iv.email) + '</div><div class="cell-sub">Chưa tham gia · mời bởi ' + esc(D.person(iv.by).name) + '</div></div></div></td>' +
+          '<td>' + roleLabel(iv.role) + '</td>' +
+          '<td>' + unitChips(iv.role, inviteUnits(iv)) + '</td>' +
+          '<td>' + D.badge('invite', iv.status) + '<div class="cell-sub">Gửi ' + D.fmtDate(iv.sentAt) + '</div></td>' +
+          '<td><div class="row-actions">' + acts + '</div></td></tr>';
+      }
+
+      function renderTable(ctx) {
+        var list = members(), inv = D.pendingInvites;
+        var all = list.map(function (p) { return p.invite; }).concat(inv.map(function (i) { return i.status; }));
+        $('#subtitle').textContent = D.workspace.name + ' · ' + list.filter(function (p) { return p.invite === 'accepted'; }).length + ' thành viên đã tham gia, ' + all.filter(function (s) { return s === 'pending'; }).length + ' lời mời đang chờ';
+        $('#status-pills').innerHTML = PILLS.map(function (p) {
+          var n = all.filter(function (s) { return !p[1] || s === p[1]; }).length;
+          return '<button type="button" class="pill' + (p[2] ? ' is-active' : '') + '" data-value="' + p[1] + '"' + (p[2] ? ' data-default' : '') + ' aria-pressed="' + !!p[2] + '">' + p[0] + '<span class="pill__count">' + n + '</span></button>';
+        }).join('');
+        var roleVal = $('#f-role').value, unitVal = $('#f-unit').value;
+        $('#f-role').innerHTML = '<option value="">Mọi vai trò</option>' + INVITE_ROLES.map(function (r) { return '<option value="' + r + '">' + roleLabel(r) + '</option>'; }).join('');
+        $('#f-unit').innerHTML = '<option value="">Mọi đơn vị</option>' + D.units.map(function (u) { return '<option value="' + u.id + '">' + esc(u.name) + '</option>'; }).join('');
+        $('#f-role').value = roleVal; $('#f-unit').value = unitVal;
+        $('#rows').innerHTML = list.map(function (p) { return personRow(p, ctx); }).join('') + inv.map(inviteRow).join('');
+        $$('#rows [data-reason]').forEach(function (b) { UI.setDisabled(b, b.dataset.reason); });
+        if (!table) table = UI.bindTable('#scope', { pageSize: 10 });
+        else table.refresh();
+      }
+      function ctxNow() { return { role: document.body.dataset.role, user: D.currentUser() }; }
+      function rerender() { renderTable(ctxNow()); UI.refresh(); }
+
+      UI.render(function (ctx) {
+        renderTable(ctx);
+        if (members().length <= 1 && !D.pendingInvites.length && UI.getState() === 'data') UI.setState('empty');
+      });
+
+      // ---------------- Invite / change role modal ----------------
+      function setErr(id, msg) {
+        var f = $('#' + id + '-f'), e = $('#' + id + '-e'), input = $('#' + id);
+        f.classList.toggle('has-error', !!msg); e.hidden = !msg;
+        if (input) input.setAttribute('aria-invalid', String(!!msg));
+        if (typeof msg === 'string') e.innerHTML = UI.icon('alert-triangle') + esc(msg);
+      }
+      function renderRoleOptions(selected) {
+        var isOwner = document.body.dataset.role === 'orgowner';
+        $('#fm-role').innerHTML = '<option value="">Chọn vai trò</option>' + INVITE_ROLES.map(function (r) {
+          var off = r === 'orgowner' && !isOwner;
+          return '<option value="' + r + '"' + (r === selected ? ' selected' : '') + (off ? ' disabled' : '') + '>' + roleLabel(r) + (off ? ' (chỉ Org Owner gán được)' : '') + '</option>';
+        }).join('');
+      }
+      function renderUnits(selectedIds) {
+        var role = $('#fm-role').value, need = UNIT_ROLES.indexOf(role) !== -1;
+        $('#fm-units-f').hidden = !need;
+        if (!need) return;
+        $('#fm-units').innerHTML = D.units.map(function (u) {
+          var blocked = role === 'requester' && u.status !== 'active';
+          return '<label class="choice"><input type="checkbox" name="fm-unit" value="' + u.id + '"' + (selectedIds.indexOf(u.id) !== -1 && !blocked ? ' checked' : '') + (blocked ? ' disabled' : '') + '><span>' + esc(u.name) +
+            (blocked ? '<span class="choice__hint">Ngừng hoạt động, không nhận Requester</span>' : u.status !== 'active' ? '<span class="choice__hint">Ngừng hoạt động</span>' : '') + '</span></label>';
+        }).join('');
+        $('#fm-units-h').textContent = role === 'requester' ? 'Requester chỉ thuộc đơn vị đang hoạt động. Chọn được nhiều đơn vị.' : 'Advisor xác nhận yêu cầu của các đơn vị được chọn. Chọn được nhiều đơn vị.';
+      }
+      function roleHint() {
+        var r = $('#fm-role').value;
+        $('#fm-role-h').textContent = r === 'orgowner' ? 'Org Owner giữ tổ chức và gói Planz.' : r === 'finance' ? 'Finance Officer xem và điều chỉnh quỹ, ghi expense.' : r === 'approver' ? 'Approver duyệt cổng Rủi ro khi được gán trong thiết lập workspace.' : 'Event Owner và Event Member được gán trong từng Event, không gán ở đây.';
+      }
+      function openMember(person) {
+        editing = person || null;
+        $('#m-member-t').textContent = person ? 'Đổi vai trò của ' + person.name : 'Mời thành viên';
+        $('#m-member-d').textContent = person ? 'Thay đổi có hiệu lực ở lần tải tiếp theo của người này và được ghi audit.' : 'Lời mời gửi qua email, ở trạng thái Chờ chấp nhận đến khi người nhận tham gia.';
+        $('#fm-submit').innerHTML = person ? 'Lưu vai trò' : UI.icon('send') + 'Gửi lời mời';
+        $('#fm-email').value = person ? person.email : '';
+        $('#fm-email').readOnly = !!person;
+        renderRoleOptions(person ? person.wsRoles[0] : '');
+        renderUnits(person ? person.unitIds : []);
+        roleHint();
+        ['fm-email', 'fm-role', 'fm-units'].forEach(function (id) { setErr(id, null); });
+        UI.openModal('m-member');
+      }
+      $('#fm-role').addEventListener('change', function () {
+        var keep = $$('input[name=fm-unit]:checked').map(function (i) { return i.value; });
+        renderUnits(keep); roleHint(); setErr('fm-role', null); setErr('fm-units', null); UI.refresh($('#m-member'));
+      });
+      $('#fm-units').addEventListener('change', function () { setErr('fm-units', null); });
+      $('#fm-email').addEventListener('input', function () { setErr('fm-email', null); });
+
+      $('#f-member').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var email = $('#fm-email').value.trim().toLowerCase(), role = $('#fm-role').value;
+        var units = $$('input[name=fm-unit]:checked').map(function (i) { return i.value; });
+        var errs = {};
+        if (!editing) {
+          if (!EMAIL_RE.test(email)) errs['fm-email'] = 'Nhập email hợp lệ, ví dụ ten@dhthienha.edu.vn.';
+          else if (D.people.some(function (p) { return p.email === email && p.invite !== 'revoked'; })) errs['fm-email'] = 'Email này đã là thành viên workspace.';
+          else if (D.pendingInvites.some(function (i) { return i.email === email && i.status === 'pending'; })) errs['fm-email'] = 'Đã có lời mời đang chờ cho email này.';
+        }
+        if (!role) errs['fm-role'] = 'Chọn vai trò workspace.';
+        else if (editing && editing.wsRoles[0] === 'orgowner' && role !== 'orgowner' && activeOwners().length <= 1) errs['fm-role'] = 'Tổ chức cần ít nhất một Org Owner. Mời thêm Org Owner trước khi đổi vai trò này.';
+        if (UNIT_ROLES.indexOf(role) !== -1 && !units.length) errs['fm-units'] = true;
+        ['fm-email', 'fm-role', 'fm-units'].forEach(function (id) { setErr(id, errs[id] || null); });
+        var first = Object.keys(errs)[0];
+        if (first) { var n = $('#' + first); (n.tagName === 'DIV' ? $('input', n) : n).focus(); return; }
+        if (UNIT_ROLES.indexOf(role) === -1) units = [];
+        var btn = $('#fm-submit');
+        UI.setLoading(btn, true);
+        setTimeout(function () {
+          UI.setLoading(btn, false);
+          if (editing) {
+            var from = editing.wsRoles[0];
+            editing.wsRoles = [role]; editing.unitIds = units;
+            D.audit.unshift({ id: 'au-' + Date.now(), at: nowIso(), actorId: D.currentUser().id, action: 'member.role_change', target: editing.id, version: null, detail: 'Đổi vai trò ' + roleLabel(from) + ' → ' + roleLabel(role) });
+            UI.toast('Đã đổi vai trò của ' + editing.name + ' thành ' + roleLabel(role) + '.', 'success');
+          } else {
+            D.pendingInvites.unshift({ email: email, role: role, unitId: units[0] || null, unitIds: units, status: 'pending', sentAt: D.TODAY, by: D.currentUser().id });
+            UI.toast('Đã gửi lời mời tới ' + email + '.', 'success');
+          }
+          UI.closeModal('m-member');
+          if (UI.getState() === 'empty') UI.setState('data');
+          rerender();
+        }, 500);
+      });
+
+      // ---------------- Revoke with handover (FR-05) ----------------
+      function handover(p) {
+        var gates = [];
+        D.requests.forEach(function (rq) { D.pendingGates(rq).forEach(function (g) { if (g.assigneeId === p.id) gates.push({ rq: rq, gate: g }); }); });
+        var events = D.events.filter(function (e) { return e.ownerId === p.id; });
+        var fundRows = D.fund.adjustments.map(function (a) { return { at: a.at, text: (a.amount >= 0 ? 'Cấp thêm ' : 'Giảm quỹ ') + D.fmtMoney(Math.abs(a.amount)) + ' · ' + a.reason, by: a.by }; })
+          .concat(D.fund.allocationChanges.map(function (c) { return { at: c.at, text: 'Đổi hạn mức ' + D.event(c.eventId).code + ': ' + D.fmtMoney(c.from) + ' → ' + D.fmtMoney(c.to), by: c.by }; }))
+          .filter(function (r) { return r.by === p.id; }).sort(function (a, b) { return a.at > b.at ? -1 : 1; }).slice(0, 3);
+        return [
+          { key: 'gates', title: 'Yêu cầu đang chờ họ duyệt', items: gates.map(function (x) { return esc(x.rq.code + ' ' + x.rq.name) + ' · cổng ' + D.labels.gate[x.gate.key] + ', phiên bản ' + x.gate.v; }), pool: sameRoleOrAdmin(p), raw: gates },
+          { key: 'events', title: 'Event họ là Owner', items: events.map(function (e) { return esc(e.code + ' ' + e.name) + ' · ' + D.status.phase[e.phase].label; }), pool: D.people.filter(function (x) { return x.invite === 'accepted' && !x.external && x.id !== p.id; }), raw: events },
+          { key: 'fund', title: 'Dòng quỹ họ tạo gần nhất', items: fundRows.map(function (r) { return D.fmtDateTime(r.at) + ' · ' + esc(r.text); }), pool: D.people.filter(function (x) { return x.invite === 'accepted' && x.id !== p.id && (x.wsRoles[0] === 'finance' || x.wsRoles[0] === 'admin'); }), raw: fundRows }
+        ];
+      }
+      function sameRoleOrAdmin(p) { return D.people.filter(function (x) { return x.invite === 'accepted' && x.id !== p.id && (x.wsRoles[0] === p.wsRoles[0] || x.wsRoles[0] === 'admin'); }); }
+      function openRevoke(p) {
+        revoking = { person: p, groups: handover(p) };
+        var me = D.currentUser();
+        $('#m-revoke-t').textContent = 'Thu hồi quyền của ' + p.name + '?';
+        var groups = revoking.groups.filter(function (g) { return g.items.length; });
+        $('#rv-groups').innerHTML = (groups.length ? groups.map(function (g) {
+          return '<div class="handover"><div class="row row--between"><p class="fw-500">' + g.title + '</p><span class="chip">' + g.items.length + '</span></div>' +
+            '<ul class="handover__list">' + g.items.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>' +
+            '<div class="field" id="rv-' + g.key + '-f"><label class="label" for="rv-' + g.key + '">Người nhận thay<span class="req" aria-hidden="true">*</span></label>' +
+            '<select class="select" id="rv-' + g.key + '" data-group="' + g.key + '"><option value="">Chọn người nhận</option><option value="me">Nhận về mình (' + esc(me.name) + ')</option>' +
+            g.pool.filter(function (x) { return x.id !== me.id; }).map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + ' · ' + roleLabel(x.wsRoles[0]) + '</option>'; }).join('') + '</select></div></div>';
+        }).join('') : '<div class="alert alert--info"><span data-icon="info"></span><span>' + esc(p.name) + ' không đứng tên yêu cầu chờ duyệt, Event hay dòng quỹ nào. Có thể thu hồi ngay.</span></div>') +
+          '<div class="alert"><span data-icon="info"></span><span>Event, yêu cầu, file và sổ giữ nguyên. Lịch sử và audit vẫn ghi tên ' + esc(p.name) + ' ở các thao tác cũ.</span></div>';
+        $('#rv-me').hidden = !groups.length;
+        validateRevoke();
+        UI.openModal('m-revoke');
+      }
+      function validateRevoke() {
+        var missing = $$('#rv-groups select[data-group]').filter(function (s) { return !s.value; }).map(function (s) {
+          return revoking.groups.filter(function (g) { return g.key === s.dataset.group; })[0].title.toLowerCase();
+        });
+        var reason = missing.length ? 'Chọn người nhận cho: ' + missing.join('; ') + '.' : null;
+        $('#rv-reason').textContent = reason || '';
+        UI.setDisabled($('#rv-submit'), reason);
+      }
+      $('#rv-groups').addEventListener('change', validateRevoke);
+      $('#rv-me').addEventListener('click', function () { $$('#rv-groups select[data-group]').forEach(function (s) { s.value = 'me'; }); validateRevoke(); });
+      $('#rv-submit').addEventListener('click', function () {
+        var p = revoking.person, me = D.currentUser(), btn = this, moved = [];
+        if ($$('#rv-groups select[data-group]').some(function (s) { return !s.value; })) return;
+        UI.setLoading(btn, true);
+        setTimeout(function () {
+          UI.setLoading(btn, false);
+          $$('#rv-groups select[data-group]').forEach(function (s) {
+            var to = s.value === 'me' ? me.id : s.value, g = revoking.groups.filter(function (x) { return x.key === s.dataset.group; })[0];
+            if (g.key === 'gates') g.raw.forEach(function (x) { x.gate.assigneeId = to; });
+            if (g.key === 'events') g.raw.forEach(function (ev) {
+              ev.ownerId = to;
+              D.eventMembers.forEach(function (m) { if (m.eventId === ev.id && m.personId === p.id) m.invite = 'revoked'; });
+              if (!D.eventMember(ev.id, to)) D.eventMembers.push({ eventId: ev.id, personId: to, role: 'owner', perms: D.eventMembers.filter(function (m) { return m.role === 'owner'; })[0].perms, invite: 'accepted' });
+            });
+            moved.push(g.items.length + ' ' + MOVED_LABEL[g.key] + ' cho ' + D.person(to).name);
+          });
+          p.invite = 'revoked'; p.revokedAt = D.TODAY;
+          D.audit.unshift({ id: 'au-' + Date.now(), at: nowIso(), actorId: me.id, action: 'member.revoke', target: p.id, version: null, detail: 'Thu hồi quyền của ' + p.name + (moved.length ? '; chuyển ' + moved.join(', ') : '') });
+          UI.closeModal('m-revoke');
+          rerender(); UI.renderChrome();
+          UI.toast('Đã thu hồi quyền của ' + p.name + (moved.length ? '. Đã chuyển ' + moved.join(', ') + '.' : '.'), 'success');
+        }, 600);
+      });
+
+      // ---------------- Invite row actions ----------------
+      function cancelInvite(i) {
+        var iv = D.pendingInvites[i];
+        UI.confirm({ title: 'Thu hồi lời mời?', body: 'Lời mời gửi tới <strong>' + esc(iv.email) + '</strong> sẽ không còn dùng được. Có thể mời lại sau.', danger: true, confirmText: 'Thu hồi lời mời', cancelText: 'Giữ lời mời' })
+          .then(function (r) { if (!r.ok) return; iv.status = 'revoked'; rerender(); UI.toast('Đã thu hồi lời mời gửi tới ' + iv.email + '.', 'info'); });
+      }
+      function resend(i) {
+        var iv = D.pendingInvites[i];
+        iv.status = 'pending'; iv.sentAt = D.TODAY; iv.by = D.currentUser().id;
+        rerender(); UI.toast('Đã gửi lại lời mời tới ' + iv.email + '.', 'success');
+      }
+
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-invite], [data-edit], [data-revoke], [data-cancel-invite], [data-resend]');
+        if (!t || t.disabled) return;
+        if (t.hasAttribute('data-invite')) openMember(null);
+        else if (t.hasAttribute('data-edit')) openMember(D.person(t.dataset.edit));
+        else if (t.hasAttribute('data-revoke')) openRevoke(D.person(t.dataset.revoke));
+        else if (t.hasAttribute('data-cancel-invite')) cancelInvite(+t.dataset.cancelInvite);
+        else resend(+t.dataset.resend);
+      });
+    })();
+  </script>
+</body>
+</html>

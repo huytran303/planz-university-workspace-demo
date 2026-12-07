@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gói Planz · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .quota-big { font-size: 28px; font-weight: 700; line-height: 1.2; }
+    .pack-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .pack { border: 1px solid var(--color-stroke3-app); border-radius: var(--radius-lg); padding: 12px 14px; }
+    .pack:has(input:checked) { border-color: var(--color-primary-app); background: var(--color-box-app); }
+  </style>
+</head>
+<body data-screen="s24">
+
+  <div class="page" data-state-root data-skeleton="detail">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="package"></span>
+        <div>
+          <h1 class="page-title">Gói Planz</h1>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+      <div class="page-header__actions">
+        <button type="button" class="btn" id="btn-buy"><span data-icon="plus"></span>Mua thêm quota</button>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack">
+      <div id="banners" class="stack stack--sm"></div>
+
+      <div class="grid grid--2">
+        <section class="card card--flat" aria-labelledby="plan-h">
+          <div class="card__head"><h2 class="card__title" id="plan-h"><span data-icon="package"></span>Gói hiện tại</h2><span id="plan-badge"></span></div>
+          <dl class="dl" id="plan-dl"></dl>
+        </section>
+        <section class="card card--flat" aria-labelledby="quota-h">
+          <div class="card__head"><h2 class="card__title" id="quota-h"><span data-icon="calendar-days"></span>Quota Event</h2></div>
+          <div class="row row--between" style="align-items:flex-end">
+            <div><p class="stat__label">Còn lại</p><p class="quota-big num" id="q-left"></p></div>
+            <p class="text-sm muted" id="q-used"></p>
+          </div>
+          <div class="progress" style="margin-top:12px"><div class="progress__bar" id="q-bar"></div></div>
+          <p class="hint" style="margin-top:10px">Mỗi Event được cấp trong workspace dùng 1 quota, kể cả Event ngoại lệ. Hết quota thì yêu cầu đã duyệt vẫn giữ, chờ mua thêm.</p>
+          <p class="hint" id="buy-hint"></p>
+        </section>
+      </div>
+
+      <section class="card card--flat stack" aria-labelledby="pay-h">
+        <div class="card__head" style="margin:0"><h2 class="card__title" id="pay-h"><span data-icon="history"></span>Lịch sử thanh toán</h2><span class="card__subtitle">Sổ Planz tách khỏi quỹ sự kiện của trường</span></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th scope="col">Mã giao dịch</th><th scope="col">Thời điểm</th><th scope="col">Trạng thái</th><th scope="col" class="col-title">Entitlement đã cấp</th></tr></thead>
+            <tbody id="pay-rows"></tbody>
+          </table>
+        </div>
+        <p class="hint">Quota chỉ tăng khi nhà cung cấp thanh toán gửi xác nhận hợp lệ, và chỉ một lần cho mỗi giao dịch.</p>
+      </section>
+
+      <div class="demo-sim">
+        <span class="demo-sim__label"><span data-icon="info" data-icon-class="icon--sm"></span>Mô phỏng (chỉ có trong demo)</span>
+        <label class="choice"><input type="checkbox" id="sim-expired">Gói đã hết hạn</label>
+        <button type="button" class="btn btn--sm btn--outline ml-auto" id="sim-callback" hidden></button>
+      </div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="package"></span></div>
+        <p class="state-block__title">Workspace chưa có gói Planz</p>
+        <p class="state-block__text">Gói được kích hoạt khi Org Owner hoàn tất thanh toán với Planz. Chưa có gói thì chưa cấp được Event.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Buy quota -->
+  <div class="overlay" id="m-buy" role="dialog" aria-modal="true" aria-labelledby="m-buy-t" hidden>
+    <div class="modal">
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-buy-t">Mua thêm quota Event</h2><p class="modal__desc">Tạo một giao dịch mới. Quota tăng sau khi thanh toán được xác nhận.</p></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <fieldset class="field">
+        <legend class="label">Gói thêm<span class="req" aria-hidden="true">*</span></legend>
+        <div class="pack-list" id="packs"></div>
+      </fieldset>
+      <div class="modal__foot"><button type="button" class="btn btn--outline" data-close-modal>Hủy</button><button type="button" class="btn" id="buy-submit"><span data-icon="send"></span>Tạo giao dịch</button></div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$, PL = D.plan;
+      var PACKS = [5, 10, 20];
+      var EXPIRED_AT = '2026-12-01';      // demo-sim expiry date
+      var REAL = { status: PL.status, expiresAt: PL.expiresAt };
+      var lastTx = null;
+
+      function nowIso() { var d = new Date(); return D.TODAY + 'T' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+      function expired() { return PL.status === 'expired'; }
+      function pendingTx() { return PL.payments.filter(function (p) { return p.status === 'pending'; })[0]; }
+      function buyBlock(role) {
+        if (role !== 'orgowner') return 'Chỉ Org Owner mua thêm quota.';
+        if (expired()) return 'Gói đã hết hạn. Gói không tự gia hạn; liên hệ Planz để xử lý gói.';
+        var p = pendingTx();
+        return p ? 'Giao dịch ' + p.id + ' đang chờ xác nhận.' : null;
+      }
+
+      function render(role) {
+        var s = D.planSummary(), days = D.daysFromToday(PL.expiresAt);
+        $('#subtitle').textContent = D.org.name + ' · ' + D.workspace.name;
+        $('#plan-badge').innerHTML = D.badge('plan', PL.status);
+        $('#banners').innerHTML = expired()
+          ? '<div class="alert alert--danger" role="status"><span data-icon="circle-x"></span><div><p class="alert__title">Gói đã hết hạn ngày ' + D.fmtDate(PL.expiresAt) + '</p><p>Không cấp được Event mới. Event, yêu cầu và dữ liệu cũ vẫn xem được như trước.</p><p class="fw-500" style="margin-top:6px">Cách xử lý khi hết hạn chưa phải điều khoản cuối.</p></div></div>'
+          : days <= 30 ? '<div class="alert alert--warning"><span data-icon="clock"></span><span>Gói hết hạn sau ' + days + ' ngày. Gói không tự gia hạn.</span></div>' : '';
+        $('#plan-dl').innerHTML =
+          '<dt>Tên gói</dt><dd>' + esc(PL.name) + '</dd>' +
+          '<dt>Trạng thái</dt><dd>' + D.badge('plan', PL.status) + '</dd>' +
+          '<dt>Ngày bắt đầu</dt><dd>' + D.fmtDate(PL.startedAt) + '</dd>' +
+          '<dt>Ngày hết hạn</dt><dd>' + D.fmtDate(PL.expiresAt) + (expired() ? '' : '<span class="text-xs muted"> · còn ' + days + ' ngày</span>') + '</dd>' +
+          '<dt>Gia hạn</dt><dd>Không tự gia hạn</dd>' +
+          '<dt>Cấp Event mới</dt><dd>' + (expired() ? '<span class="badge badge--danger">Bị chặn do gói hết hạn</span>' : s.remaining > 0 ? 'Được phép' : '<span class="badge badge--danger">Bị chặn do hết quota</span>') + '</dd>' +
+          '<dt>Khi hết hạn</dt><dd class="text-sm" style="font-weight:400">Cách xử lý khi hết hạn chưa phải điều khoản cuối.</dd>';
+        $('#q-left').textContent = Math.max(0, s.remaining) + '/' + s.quota;
+        $('#q-used').textContent = 'Đã dùng ' + s.used + ' Event';
+        var pct = s.quota ? Math.round(s.used / s.quota * 100) : 100;
+        $('#q-bar').style.width = Math.min(100, pct) + '%';
+        $('#q-bar').parentElement.className = 'progress' + (pct >= 90 ? ' progress--danger' : ' progress--green');
+        $('#pay-rows').innerHTML = PL.payments.length ? PL.payments.slice().sort(function (a, b) { return a.at > b.at ? -1 : 1; }).map(function (p) {
+          return '<tr><td><span class="code">' + p.id + '</span></td><td class="nowrap">' + D.fmtDateTime(p.at) + '</td><td>' + D.badge('payment', p.status) + '</td><td>' + esc(p.entitlement) + '</td></tr>';
+        }).join('') : '<tr class="table-empty"><td colspan="4">Chưa có giao dịch nào.</td></tr>';
+        var why = buyBlock(role);
+        UI.setDisabled($('#btn-buy'), why);
+        $('#buy-hint').textContent = why ? 'Mua thêm quota: ' + why : '';
+        var cb = $('#sim-callback');
+        cb.hidden = !lastTx;
+        if (lastTx) cb.textContent = 'Gửi lại xác nhận của ' + lastTx.id;
+      }
+      function rerender() { render(document.body.dataset.role); UI.refresh(); }
+
+      UI.render(function (ctx) { render(ctx.role); });
+
+      // ---------------- Buy: new transaction, quota raised once per valid callback ----------------
+      $('#btn-buy').addEventListener('click', function () {
+        if (this.disabled) return;
+        $('#packs').innerHTML = PACKS.map(function (n, i) { return '<label class="pack choice"><input type="radio" name="pack" value="' + n + '"' + (i === 1 ? ' checked' : '') + '><span><strong>+' + n + ' Event</strong><span class="choice__hint">Hiệu lực đến ' + D.fmtDate(PL.expiresAt) + '</span></span></label>'; }).join('');
+        UI.openModal('m-buy');
+      });
+      $('#buy-submit').addEventListener('click', function () {
+        var btn = this;
+        if (btn.classList.contains('is-loading') || buyBlock(document.body.dataset.role)) return;
+        var n = +$('input[name=pack]:checked').value;
+        var tx = { id: 'PAY-2026-' + ('000' + (92 + PL.payments.length - 2)).slice(-4), at: nowIso(), status: 'pending', entitlement: 'Chờ xác nhận thanh toán', qty: n, applied: false };
+        PL.payments.push(tx); lastTx = tx;
+        UI.closeModal('m-buy'); rerender();
+        UI.toast('Đã tạo giao dịch ' + tx.id + '. Đang chờ nhà cung cấp thanh toán xác nhận.', 'info');
+        setTimeout(function () { callback(tx); }, 1500);
+      });
+      // Idempotent: a repeated callback for the same transaction never adds quota again.
+      function callback(tx) {
+        if (tx.applied) { UI.toast('Xác nhận của ' + tx.id + ' đã được xử lý trước đó. Quota giữ nguyên ' + PL.eventQuota + '.', 'info'); return; }
+        tx.applied = true; tx.status = 'paid'; tx.entitlement = '+' + tx.qty + ' Event, đến ' + D.fmtDate(PL.expiresAt);
+        PL.eventQuota += tx.qty;
+        rerender(); UI.renderChrome();
+        UI.toast('Thanh toán ' + tx.id + ' thành công. Quota tăng thêm ' + tx.qty + ' Event.', 'success');
+      }
+      $('#sim-callback').addEventListener('click', function () { if (lastTx) callback(lastTx); });
+      $('#sim-expired').addEventListener('change', function () {
+        PL.status = this.checked ? 'expired' : REAL.status;
+        PL.expiresAt = this.checked ? EXPIRED_AT : REAL.expiresAt;
+        rerender(); UI.renderChrome();
+      });
+    })();
+  </script>
+</body>
+</html>

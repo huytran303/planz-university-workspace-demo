@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mục lục demo · Planz Enterprise, University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .hub-flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; counter-reset: step; }
+    .hub-step { counter-increment: step; position: relative; padding: 16px 16px 14px 56px; }
+    .hub-step::before { content: counter(step); position: absolute; left: 16px; top: 16px; width: 28px; height: 28px; border-radius: 50%; background: var(--color-primary-app); display: grid; place-items: center; font-weight: 600; font-size: 13px; }
+    .hub-step h3 { font-size: 14px; font-weight: 600; }
+    .hub-step p { font-size: 12px; color: var(--color-icon2-app); margin: 4px 0 8px; }
+    .hub-step .link { font-size: 12px; display: inline-flex; gap: 4px; align-items: center; margin-right: 10px; }
+    .hub-screens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .hub-screens .list__item { padding: 8px; gap: 10px; }
+    .hub-id { font-size: 12px; font-weight: 600; width: 44px; color: var(--color-icon2-app); }
+  </style>
+</head>
+<body data-layout="bare">
+
+  <section class="stack">
+    <div>
+      <p class="text-sm muted">Planz Enterprise · Bản demo bấm thử</p>
+      <h1 style="font-size:28px;font-weight:600;line-height:1.3">University Workspace</h1>
+      <p style="max-width:720px;margin-top:8px;color:var(--color-body-app)">Workspace sự kiện của một trường đại học trên Planz: đơn vị gửi yêu cầu, người có thẩm quyền duyệt đúng cổng, hệ thống cấp Event, ban tổ chức vận hành bằng các module Planz. Mọi số liệu là dữ liệu mẫu của trường giả định "Đại học Thiên Hà"; hôm nay là 07/12/2026.</p>
+    </div>
+    <div class="alert alert--info"><span data-icon="info"></span><div>Thanh tối ở cuối mỗi màn là <strong>thanh demo</strong>, không thuộc sản phẩm: đổi vai trò đang xem, chuyển trạng thái màn (đang tải, trống, không đủ quyền, lỗi), đi tới màn trước hoặc sau. Thay đổi chỉ nằm trong bộ nhớ; Event cấp ở S09 được giữ trong tab trình duyệt này cho tới khi bấm "Đặt lại".</div></div>
+  </section>
+
+  <section class="stack" aria-labelledby="flow-h">
+    <h2 class="section-title" id="flow-h">Luồng demo chính</h2>
+    <ol class="hub-flow">
+      <li class="card hub-step"><h3>Đơn vị</h3><p>Danh mục đơn vị; CLB Tình nguyện Xanh chưa có Advisor nên chưa gửi được yêu cầu.</p><a class="link" href="s05-units.html?role=admin">S05 · Admin</a><a class="link" href="s06-unit-detail.html?id=u06&role=admin">S06</a></li>
+      <li class="card hub-step"><h3>Gửi yêu cầu</h3><p>Requester tạo yêu cầu, lưu nháp, gửi phiên bản 1.</p><a class="link" href="s08-request-form.html?role=requester">S08 · Requester</a><a class="link" href="s07-requests.html?role=requester">S07</a></li>
+      <li class="card hub-step"><h3>Duyệt từng cổng</h3><p>Coordinator, Finance, Approver lần lượt duyệt đúng phiên bản 3; thử giả lập lệch phiên bản.</p><a class="link" href="s04-approvals.html?role=coordinator">S04</a><a class="link" href="s09-request-detail.html?id=rq-10&role=coordinator">S09 · Coordinator</a><a class="link" href="s09-request-detail.html?id=rq-10&role=finance">Finance</a><a class="link" href="s09-request-detail.html?id=rq-10&role=approver">Approver</a></li>
+      <li class="card hub-step"><h3>Cấp Event</h3><p>Yêu cầu đã duyệt: chọn Owner, hạn mức không vượt số duyệt và quỹ còn lại. Bấm lần hai mở Event cũ.</p><a class="link" href="s09-request-detail.html?id=rq-09&role=coordinator">S09 · Cấp Event</a></li>
+      <li class="card hub-step"><h3>Vận hành</h3><p>Event Owner chạy task, milestone, lịch, file, landing cần duyệt trường.</p><a class="link" href="s11-event-overview.html?event=ev-01&role=eventowner">S11 · Owner</a><a class="link" href="s12-event-tasks.html?event=ev-01&role=eventowner">S12</a><a class="link" href="s18-event-landing.html?event=ev-01&role=eventowner">S18</a></li>
+      <li class="card hub-step"><h3>Ngân sách</h3><p>Finance ghi expense; Available không được âm. Member không có quyền Finance không thấy số.</p><a class="link" href="s14-event-budget.html?event=ev-02&role=finance">S14 · Finance</a><a class="link" href="s14-event-budget.html?event=ev-02&role=member">S14 · Member</a><a class="link" href="s20-fund.html?role=finance">S20</a></li>
+      <li class="card hub-step"><h3>Đóng vận hành</h3><p>Owner gửi báo cáo đóng, Coordinator xác nhận.</p><a class="link" href="s19-event-closing.html?event=ev-04&role=eventowner">S19 · Owner</a><a class="link" href="s19-event-closing.html?event=ev-04&role=coordinator">Coordinator</a></li>
+      <li class="card hub-step"><h3>Đóng tài chính</h3><p>Finance đóng khi không còn expense nháp.</p><a class="link" href="s19-event-closing.html?event=ev-05&role=finance">S19 · Finance</a><a class="link" href="s23-audit.html?role=admin">S23 Audit</a></li>
+    </ol>
+  </section>
+
+  <section class="stack" aria-labelledby="all-h">
+    <div class="row row--between"><h2 class="section-title" id="all-h">Tất cả màn</h2><span class="text-sm muted">P0: bản 0.1 · P1: chỗ, cung ứng, giải đấu, AI · P2: chia sẻ khách, wizard</span></div>
+    <div class="hub-screens" id="screens"></div>
+  </section>
+
+  <section class="card card--flat row row--between">
+    <div><p class="fw-600">Bộ thành phần giao diện</p><p class="text-sm muted">Mọi component và trạng thái dùng chung, kèm markup để sao chép.</p></div>
+    <a class="btn btn--outline" href="kit.html"><span data-icon="layout-template"></span>Mở kit.html</a>
+  </section>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var groups = {};
+      UI.SCREENS.forEach(function (s) { (groups[s.section] = groups[s.section] || []).push(s); });
+      UI.$('#screens').innerHTML = Object.keys(groups).map(function (g) {
+        return '<section class="card"><h3 class="card__title" style="margin-bottom:6px">' + g + '</h3><ul class="list">' + groups[g].map(function (s) {
+          return '<li><a class="list__item" href="' + s.file + '"><span class="hub-id">' + s.id.replace(/[a-z]$/, '').toUpperCase() + '</span><span class="list__main"><span class="list__title" style="display:block">' + DEMO.escapeHtml(s.title) + '</span><span class="list__meta">' + s.file + '</span></span><span class="tag-p tag-p--' + s.p + '">' + s.p + '</span></a></li>';
+        }).join('') + '</ul></section>';
+      }).join('');
+      UI.refresh();
+    })();
+  </script>
+</body>
+</html>

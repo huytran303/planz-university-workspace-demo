@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hồ sơ đơn vị · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body data-screen="s06">
+
+  <div class="page" data-state-root data-skeleton="detail">
+    <div class="page-header">
+      <div class="page-header__main" style="min-width:0">
+        <span class="page-header__icon" data-icon="building"></span>
+        <div style="min-width:0">
+          <nav class="breadcrumb" aria-label="Đường dẫn"><a href="s05-units.html">Đơn vị</a><span data-icon="chevron-right"></span><span id="crumb"></span></nav>
+          <h1 class="page-title" id="title">Hồ sơ đơn vị</h1>
+          <div class="row row--wrap" id="head-meta" style="margin-top:8px;gap:8px 14px"></div>
+        </div>
+      </div>
+      <div class="page-header__actions" id="head-actions"></div>
+    </div>
+
+    <div data-state-view="data" class="stack">
+      <div id="banners" class="stack stack--sm"></div>
+      <div class="grid grid--main-side">
+        <div class="stack">
+          <section class="card card--flat" aria-labelledby="info-h">
+            <div class="card__head"><h2 class="card__title" id="info-h"><span data-icon="info"></span>Thông tin</h2></div>
+            <dl class="dl" id="info"></dl>
+          </section>
+
+          <section class="card card--flat" aria-labelledby="rq-h">
+            <div class="card__head"><h2 class="card__title" id="rq-h"><span data-icon="file-text"></span>Yêu cầu gần đây</h2><a class="link text-sm" href="s07-requests.html">Tất cả yêu cầu</a></div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th scope="col" class="col-title">Yêu cầu</th><th scope="col">Trạng thái</th><th scope="col">Bản</th><th scope="col">Ngày diễn ra</th></tr></thead>
+                <tbody id="requests"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card card--flat" aria-labelledby="ev-h">
+            <div class="card__head"><h2 class="card__title" id="ev-h"><span data-icon="calendar-days"></span>Event đã cấp</h2><span class="card__subtitle" id="ev-sub"></span></div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th scope="col" class="col-title">Event</th><th scope="col">Giai đoạn</th><th scope="col">Ngày diễn ra</th></tr></thead>
+                <tbody id="events"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <aside class="stack" aria-label="Advisor và thành viên">
+          <section class="card" aria-labelledby="adv-h">
+            <div class="card__head"><h2 class="card__title" id="adv-h"><span data-icon="user"></span>Advisor</h2></div>
+            <div id="adv-current" class="stack stack--sm"></div>
+            <div id="adv-history-wrap" style="margin-top:16px">
+              <h3 class="text-sm fw-500" style="margin:0 0 8px">Lịch sử đổi Advisor</h3>
+              <ol class="timeline" id="adv-history"></ol>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="mem-h">
+            <div class="card__head"><h2 class="card__title" id="mem-h"><span data-icon="users"></span>Thành viên Requester</h2><span class="card__subtitle" id="mem-count"></span></div>
+            <ul class="list" id="members"></ul>
+          </section>
+
+          <section class="card" aria-labelledby="st-h" id="status-card">
+            <div class="card__head"><h2 class="card__title" id="st-h"><span data-icon="settings"></span>Trạng thái đơn vị</h2></div>
+            <div class="stack stack--sm" id="status-body"></div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit info -->
+  <div class="overlay" id="m-edit" role="dialog" aria-modal="true" aria-labelledby="m-edit-t" hidden>
+    <form class="modal form" id="f-edit" novalidate>
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-edit-t">Sửa thông tin đơn vị</h2><p class="modal__desc">Tên không trùng trong workspace.</p></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <div class="field" id="fld-e-name">
+        <label class="label" for="e-name">Tên đơn vị<span class="req" aria-hidden="true">*</span></label>
+        <input class="input" id="e-name" autocomplete="off" aria-describedby="e-name-e">
+        <p class="error-text" id="e-name-e" role="alert" hidden></p>
+      </div>
+      <div class="field">
+        <label class="label" for="e-type">Loại<span class="req" aria-hidden="true">*</span></label>
+        <select class="select" id="e-type"></select>
+      </div>
+      <div class="field">
+        <label class="label" for="e-desc">Mô tả ngắn</label>
+        <textarea class="textarea" id="e-desc" rows="3"></textarea>
+      </div>
+      <div class="modal__foot">
+        <button type="button" class="btn btn--outline" data-close-modal>Hủy</button>
+        <button type="submit" class="btn">Lưu thay đổi</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Change Advisor -->
+  <div class="overlay" id="m-adv" role="dialog" aria-modal="true" aria-labelledby="m-adv-t" hidden>
+    <form class="modal form" id="f-adv" novalidate>
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-adv-t">Đổi Advisor</h2><p class="modal__desc" id="m-adv-d"></p></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <div class="field" id="fld-a-new">
+        <label class="label" for="a-new">Advisor mới<span class="req" aria-hidden="true">*</span></label>
+        <select class="select" id="a-new" aria-describedby="a-new-h a-new-e"></select>
+        <p class="hint" id="a-new-h">Chỉ chọn được thành viên đã tham gia workspace.</p>
+        <p class="error-text" id="a-new-e" role="alert" hidden></p>
+      </div>
+      <div class="alert alert--info"><span data-icon="info"></span><span id="m-adv-note"></span></div>
+      <div class="modal__foot">
+        <button type="button" class="btn btn--outline" data-close-modal>Hủy</button>
+        <button type="submit" class="btn">Đổi Advisor</button>
+      </div>
+    </form>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+      var SEE_ALL = ['admin', 'coordinator', 'orgowner'];
+      var SENT = ['submitted', 'in_review', 'approved', 'rejected', 'cancelled', 'converted'];
+      var OPEN = ['submitted', 'in_review', 'approved'];
+      var unit = null;
+
+      function belongs(u, user) { return u.advisorId === user.id || u.requesterIds.indexOf(user.id) !== -1 || user.unitIds.indexOf(u.id) !== -1; }
+      function canView(u, role, user) { return SEE_ALL.indexOf(role) !== -1 || belongs(u, user); }
+      // Reduced profile: a Requester of the Unit (not staff, not its Advisor).
+      function reduced(u, role, user) { return SEE_ALL.indexOf(role) === -1 && u.advisorId !== user.id && (u.requesterIds.indexOf(user.id) !== -1 || user.unitIds.indexOf(u.id) !== -1); }
+      function isAdmin() { return document.body.dataset.role === 'admin'; }
+      function members() { return D.people.filter(function (p) { return p.invite === 'accepted' && !p.external; }); }
+      function nowIso() { return D.TODAY + 'T' + new Date().toTimeString().slice(0, 5); }
+      function ctxNow() { return { role: document.body.dataset.role, user: D.currentUser() }; }
+      function range(a, b) { return D.fmtRange(a, b).split(' – ').map(function (d) { return '<span class="nowrap">' + d + '</span>'; }).join(' – '); }
+      function unitRequests() { return D.requests.filter(function (r) { return r.unitId === unit.id; }); }
+
+      function renderHeader(ctx) {
+        var open = unitRequests().filter(function (r) { return OPEN.indexOf(r.status) !== -1; }).length;
+        $('#crumb').textContent = unit.name;
+        $('#title').textContent = unit.name;
+        $('#head-meta').innerHTML = '<span class="chip">' + D.labels.unitType[unit.type] + '</span>' + D.badge('unit', unit.status) +
+          '<span class="text-sm muted">' + open + ' yêu cầu đang mở</span>';
+        var canRequest = unit.status === 'active' && D.can('request.create', ctx.role) && (ctx.role === 'coordinator' || unit.requesterIds.indexOf(ctx.user.id) !== -1 || ctx.user.unitIds.indexOf(unit.id) !== -1);
+        $('#head-actions').innerHTML =
+          (isAdmin() ? '<button type="button" class="btn btn--outline" id="btn-edit"><span data-icon="pencil"></span>Sửa thông tin</button>' : '') +
+          (canRequest ? '<a class="btn" href="s08-request-form.html?unit=' + unit.id + '"><span data-icon="plus"></span>Tạo yêu cầu</a>' : '');
+      }
+
+      function renderBanners(ctx) {
+        var out = [], drafts = unitRequests().filter(function (r) { return r.status === 'draft'; }).length;
+        if (unit.status === 'inactive') out.push('<div class="alert alert--warning"><span data-icon="alert-triangle"></span><div><p class="alert__title">Đơn vị đang ngừng hoạt động</p><p>Không tạo được yêu cầu mới.' + (drafts ? ' ' + drafts + ' yêu cầu nháp chưa gửi được cho đến khi đơn vị hoạt động trở lại.' : '') + ' Yêu cầu và Event đã có vẫn được giữ.</p></div></div>');
+        if (!unit.advisorId) out.push('<div class="alert alert--warning"><span data-icon="alert-triangle"></span><span>' + esc(unit.name) + ' chưa có Advisor. Yêu cầu của đơn vị chưa gửi được cho đến khi có Advisor.</span></div>');
+        if (reduced(unit, ctx.role, ctx.user)) out.push('<div class="alert"><span data-icon="info"></span><span>Bạn đang xem hồ sơ rút gọn với tư cách Requester của đơn vị. Chỉ Workspace Admin sửa được thông tin, Advisor và trạng thái.</span></div>');
+        $('#banners').innerHTML = out.join('');
+      }
+
+      function renderInfo() {
+        $('#info').innerHTML = [
+          ['Tên đơn vị', esc(unit.name)],
+          ['Loại', D.labels.unitType[unit.type]],
+          ['Trạng thái', D.badge('unit', unit.status)],
+          ['Advisor hiện tại', unit.advisorId ? D.personChip(unit.advisorId) : '<span class="muted">Chưa có Advisor</span>'],
+          ['Mô tả', unit.description ? esc(unit.description) : '<span class="muted">Chưa có mô tả</span>']
+        ].map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('');
+      }
+
+      function renderRequests() {
+        var vis = D.visibleRequests();
+        var list = unitRequests().filter(function (r) { return vis.indexOf(r) !== -1; })
+          .sort(function (a, b) { return (b.submittedAt || b.createdAt) > (a.submittedAt || a.createdAt) ? 1 : -1; }).slice(0, 5);
+        $('#requests').innerHTML = list.length ? list.map(function (r) {
+          return '<tr class="is-clickable' + (r.status === 'rejected' || r.status === 'cancelled' ? ' is-muted' : '') + '" tabindex="0" data-href="s09-request-detail.html?id=' + r.id + '">' +
+            '<td><div class="cell-title">' + esc(r.name) + '</div><div class="cell-sub">' + r.code + ' · ' + esc(D.person(r.requesterId).name) + '</div></td>' +
+            '<td>' + D.badge('request', r.status) + '</td><td class="nowrap">' + (r.version ? 'v' + r.version : '<span class="muted">Chưa gửi</span>') + '</td><td>' + range(r.start, r.end) + '</td></tr>';
+        }).join('') : '<tr class="table-empty"><td colspan="4">Đơn vị chưa có yêu cầu nào bạn được xem.</td></tr>';
+      }
+
+      function renderEvents() {
+        var vis = D.visibleEvents(), all = D.events.filter(function (e) { return e.unitId === unit.id; });
+        var list = all.filter(function (e) { return vis.indexOf(e) !== -1; });
+        $('#ev-sub').textContent = all.length > list.length ? (all.length - list.length) + ' Event khác bạn không có quyền xem' : all.length + ' Event';
+        $('#events').innerHTML = list.length ? list.map(function (e) {
+          return '<tr class="is-clickable" tabindex="0" data-href="s11-event-overview.html?event=' + e.id + '"><td><div class="cell-title">' + esc(e.name) + '</div><div class="cell-sub">' + e.code + ' · Owner ' + esc(D.person(e.ownerId).name) + '</div></td>' +
+            '<td>' + D.badge('phase', e.phase) + '</td><td>' + range(e.start, e.end) + '</td></tr>';
+        }).join('') : '<tr class="table-empty"><td colspan="3">Chưa có Event nào được cấp cho đơn vị này.</td></tr>';
+      }
+
+      function renderAdvisor(ctx) {
+        var p = unit.advisorId && D.person(unit.advisorId);
+        $('#adv-current').innerHTML = (p ? '<div class="person">' + D.avatar(p.id) + '<span><span class="person__name" style="display:block">' + esc(p.name) + '</span><span class="text-xs muted">' + esc(p.title) + '</span></span></div>'
+          : '<p class="empty-inline">Chưa có Advisor</p>') +
+          (isAdmin() ? '<button type="button" class="btn btn--outline btn--sm" id="btn-adv" style="align-self:flex-start"><span data-icon="refresh"></span>' + (p ? 'Đổi Advisor' : 'Gán Advisor') + '</button>' : '');
+        var hidden = reduced(unit, ctx.role, ctx.user);
+        $('#adv-history-wrap').hidden = hidden;
+        if (hidden) return;
+        $('#adv-history').innerHTML = unit.advisorHistory.length ? unit.advisorHistory.slice().reverse().map(function (h, i) {
+          var title = !h.from ? 'Gán ' + D.person(h.to).name : !h.to ? 'Gỡ ' + D.person(h.from).name : D.person(h.from).name + ' → ' + D.person(h.to).name;
+          return '<li class="timeline__item timeline__item--' + (i === 0 ? 'success' : 'muted') + '"><span class="timeline__marker"><span data-icon="user"></span></span><div class="timeline__body">' +
+            '<div class="timeline__head"><span class="timeline__title">' + esc(title) + '</span></div>' +
+            '<p class="timeline__meta">' + D.fmtDate(h.at) + ' · bởi ' + esc(D.person(h.by).name) + '</p></div></li>';
+        }).join('') : '<li class="empty-inline">Chưa có thay đổi Advisor.</li>';
+      }
+
+      function renderMembers() {
+        var ids = unit.requesterIds;
+        $('#mem-count').textContent = ids.length + ' người';
+        $('#members').innerHTML = ids.length ? ids.map(function (id) {
+          var p = D.person(id);
+          return '<li class="list__item">' + D.avatar(id, 'sm') + '<span class="list__main"><span class="list__title" style="display:block">' + esc(p.name) + '</span><span class="list__meta">' + esc(p.title) + '</span></span></li>';
+        }).join('') : '<li class="empty-inline">Chưa có Requester nào.</li>';
+      }
+
+      function renderStatus() {
+        $('#status-card').hidden = !isAdmin();
+        if (!isAdmin()) return;
+        var sent = unitRequests().filter(function (r) { return SENT.indexOf(r.status) !== -1; }).length;
+        var drafts = unitRequests().filter(function (r) { return r.status === 'draft'; }).length;
+        $('#status-body').innerHTML = unit.status === 'active'
+          ? '<p class="text-sm">Ngừng hoạt động sẽ ẩn nút tạo yêu cầu của đơn vị. Yêu cầu nháp không gửi được cho đến khi hoạt động trở lại.</p><button type="button" class="btn btn--danger-outline btn--sm" id="btn-toggle" style="align-self:flex-start">Chuyển sang Ngừng hoạt động</button>'
+          : '<p class="text-sm">Đơn vị đang ngừng hoạt động' + (drafts ? ', ' + drafts + ' yêu cầu nháp đang chờ' : '') + '.</p><button type="button" class="btn btn--sm" id="btn-toggle" style="align-self:flex-start">Chuyển sang Đang hoạt động</button>';
+        $('#status-body').innerHTML += '<p class="hint">' + (sent ? 'Đơn vị đã có ' + sent + ' yêu cầu được gửi nên không xóa được. Dùng Ngừng hoạt động để giữ lịch sử.' : 'Đơn vị không bị xóa khi chuyển trạng thái.') + '</p>';
+      }
+
+      function renderAll(ctx) { renderHeader(ctx); renderBanners(ctx); renderInfo(); renderRequests(); renderEvents(); renderAdvisor(ctx); renderMembers(); renderStatus(); }
+
+      UI.render(function (ctx) {
+        var id = UI.qs('id'), explicit = id && D.unit(id);
+        unit = explicit || D.units.filter(function (u) { return canView(u, ctx.role, ctx.user); })[0] || D.units[0];
+        if (!canView(unit, ctx.role, ctx.user)) { UI.setState('forbidden'); return; }
+        if (UI.getState() === 'forbidden') UI.setState('data');
+        renderAll(ctx);
+      });
+      function afterChange(msg, type) { renderAll(ctxNow()); UI.refresh(); UI.renderChrome(); if (msg) UI.toast(msg, type || 'success'); }
+
+      // ---------------- Edit info ----------------
+      function setErr(fld, input, errEl, msg) {
+        $(fld).classList.toggle('has-error', !!msg); $(input).setAttribute('aria-invalid', String(!!msg));
+        $(errEl).hidden = !msg; $(errEl).innerHTML = msg ? UI.icon('alert-triangle') + esc(msg) : '';
+      }
+      function openEdit() {
+        $('#e-name').value = unit.name; $('#e-desc').value = unit.description || '';
+        $('#e-type').innerHTML = Object.keys(D.labels.unitType).map(function (k) { return '<option value="' + k + '"' + (k === unit.type ? ' selected' : '') + '>' + D.labels.unitType[k] + '</option>'; }).join('');
+        setErr('#fld-e-name', '#e-name', '#e-name-e', '');
+        UI.openModal('m-edit');
+      }
+      $('#f-edit').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var name = $('#e-name').value.trim();
+        var dup = name && D.units.filter(function (u) { return u !== unit && UI.norm(u.name).trim() === UI.norm(name); })[0];
+        var msg = !name ? 'Nhập tên đơn vị.' : dup ? 'Tên này đã có trong workspace (' + dup.name + '). Đặt tên khác.' : '';
+        setErr('#fld-e-name', '#e-name', '#e-name-e', msg);
+        if (msg) { $('#e-name').focus(); return; }
+        unit.name = name; unit.type = $('#e-type').value; unit.description = $('#e-desc').value.trim();
+        UI.closeModal('m-edit');
+        afterChange('Đã lưu thông tin ' + unit.name + '.');
+      });
+
+      // ---------------- Change Advisor ----------------
+      function pendingUnitGates() {
+        var out = [];
+        unitRequests().forEach(function (r) { D.pendingGates(r).forEach(function (g) { if (g.key === 'unit') out.push(g); }); });
+        return out;
+      }
+      function openAdv() {
+        var cur = unit.advisorId;
+        $('#m-adv-d').textContent = cur ? 'Advisor hiện tại: ' + D.person(cur).name + '.' : 'Đơn vị chưa có Advisor.';
+        $('#a-new').innerHTML = '<option value="">Chọn thành viên workspace</option>' + members().filter(function (p) { return p.id !== cur; })
+          .map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + ' · ' + esc(p.title) + '</option>'; }).join('');
+        var n = pendingUnitGates().length;
+        $('#m-adv-note').textContent = 'Các quyết định cổng Đơn vị mà Advisor cũ đã ghi vẫn giữ nguyên.' + (n ? ' ' + n + ' cổng Đơn vị đang chờ sẽ chuyển sang Advisor mới.' : '');
+        setErr('#fld-a-new', '#a-new', '#a-new-e', '');
+        UI.openModal('m-adv');
+      }
+      $('#f-adv').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var to = $('#a-new').value;
+        setErr('#fld-a-new', '#a-new', '#a-new-e', to ? '' : 'Chọn Advisor mới.');
+        if (!to) { $('#a-new').focus(); return; }
+        var from = unit.advisorId, user = D.currentUser(), moved = pendingUnitGates();
+        moved.forEach(function (g) { g.assigneeId = to; });           // decided rows keep their author
+        unit.advisorId = to;
+        unit.advisorHistory.push({ at: D.TODAY, from: from, to: to, by: user.id });
+        D.audit.unshift({ id: 'au-' + Date.now(), at: nowIso(), actorId: user.id, action: 'unit.advisor_change', target: unit.id, version: null, detail: (from ? 'Đổi Advisor ' + D.person(from).name + ' → ' : 'Gán Advisor ') + D.person(to).name + ' cho ' + unit.name });
+        UI.closeModal('m-adv');
+        afterChange('Đã đổi Advisor thành ' + D.person(to).name + (moved.length ? '. ' + moved.length + ' cổng đang chờ đã chuyển sang Advisor mới.' : '.'));
+      });
+
+      // ---------------- Active / Inactive ----------------
+      function toggleStatus() {
+        var toInactive = unit.status === 'active', drafts = unitRequests().filter(function (r) { return r.status === 'draft'; }).length;
+        UI.confirm(toInactive
+          ? { title: 'Ngừng hoạt động ' + esc(unit.name) + '?', body: 'Nút tạo yêu cầu của đơn vị sẽ ẩn.' + (drafts ? ' ' + drafts + ' yêu cầu nháp không gửi được cho đến khi hoạt động trở lại.' : '') + ' Yêu cầu đã gửi và Event đã cấp không bị xóa.', danger: true, confirmText: 'Ngừng hoạt động' }
+          : { title: 'Cho ' + esc(unit.name) + ' hoạt động trở lại?', body: 'Requester của đơn vị tạo và gửi được yêu cầu như bình thường.', confirmText: 'Chuyển sang Đang hoạt động', icon: 'circle-check' }
+        ).then(function (res) {
+          if (!res.ok) return;
+          unit.status = toInactive ? 'inactive' : 'active';
+          D.audit.unshift({ id: 'au-' + Date.now(), at: nowIso(), actorId: D.currentUser().id, action: toInactive ? 'unit.deactivate' : 'unit.activate', target: unit.id, version: null, detail: (toInactive ? 'Chuyển ' : 'Mở lại ') + unit.name + (toInactive ? ' sang Inactive' : ' sang Active') });
+          afterChange(toInactive ? 'Đã chuyển ' + unit.name + ' sang Ngừng hoạt động.' : unit.name + ' đã hoạt động trở lại.', toInactive ? 'info' : 'success');
+        });
+      }
+
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest('#btn-edit, #btn-adv, #btn-toggle');
+        if (!t) return;
+        if (t.id === 'btn-edit') openEdit();
+        else if (t.id === 'btn-adv') openAdv();
+        else toggleStatus();
+      });
+    })();
+  </script>
+</body>
+</html>

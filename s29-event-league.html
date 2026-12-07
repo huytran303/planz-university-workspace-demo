@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>League trong Event · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body data-screen="s29" data-event="ev-03">
+
+  <div class="page" data-state-root data-skeleton="table">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="trophy"></span>
+        <div>
+          <h2 class="page-title">Giải đấu</h2>
+          <p class="page-subtitle">Giải trong Event chạy qua Sportech. Bấm một giải để xem đội, lịch thi đấu và bảng xếp hạng.</p>
+        </div>
+      </div>
+      <div class="page-header__actions">
+        <div class="stack stack--sm" style="align-items:flex-end">
+          <button type="button" class="btn" id="btn-create"><span data-icon="plus"></span>Tạo giải</button>
+          <p class="hint" id="create-hint" hidden></p>
+        </div>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack" id="scope">
+      <div class="grid grid--3">
+        <div class="stat"><span class="stat__icon stat__icon--violet"><span data-icon="package"></span></span><span><span class="stat__label" style="display:block">Lượt tạo giải còn lại</span><span class="stat__value" style="display:block" id="quota"></span><span class="stat__sub" style="display:block">Số lượt Sportech trả về theo entitlement của Event</span></span></div>
+        <div class="stat"><span class="stat__icon stat__icon--blue"><span data-icon="trophy"></span></span><span><span class="stat__label" style="display:block">Giải trong Event</span><span class="stat__value" style="display:block" id="count"></span><span class="stat__sub" style="display:block" id="count-sub"></span></span></div>
+        <div class="stat"><span class="stat__icon stat__icon--green"><span data-icon="user"></span></span><span><span class="stat__label" style="display:block">Quyền League của bạn</span><span class="stat__value" style="display:block" id="level"></span><span class="stat__sub" style="display:block" id="level-sub"></span></span></div>
+      </div>
+      <div class="toolbar">
+        <div class="toolbar__filters" data-filter="status" role="group" aria-label="Lọc theo trạng thái" id="status-pills"></div>
+        <label class="search"><span class="sr-only">Tìm giải</span><span data-icon="search"></span><input type="search" data-search placeholder="Tìm theo tên giải"></label>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th scope="col" class="col-title">Tên giải</th><th scope="col">Môn</th><th scope="col">Trạng thái</th><th scope="col" class="col-num">Số đội</th><th scope="col">Người tạo</th><th scope="col"><span class="sr-only">Mở</span></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="table-foot"><p class="text-xs muted">Nhân bản, sửa, bắt đầu và hủy giải nằm trong trang chi tiết giải.</p><div data-pagination></div></div>
+      <div class="demo-sim">
+        <span class="demo-sim__label"><span data-icon="info" data-icon-class="icon--sm"></span>Mô phỏng</span>
+        <label class="choice"><input type="checkbox" id="sim-quota">Sportech trả về hết lượt tạo giải</label>
+      </div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="trophy"></span></div>
+        <p class="state-block__title">Event chưa có giải nào</p>
+        <p class="state-block__text" id="empty-text"></p>
+        <button type="button" class="btn" id="btn-create-empty"><span data-icon="plus"></span>Tạo giải</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="m-league" role="dialog" aria-modal="true" aria-labelledby="m-league-t" hidden>
+    <div class="modal">
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-league-t">Tạo giải</h2><p class="modal__desc" id="m-league-d"></p></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <form class="form" id="f-league" novalidate>
+        <div class="field" id="fld-name"><label class="label" for="lg-name">Tên giải<span class="req" aria-hidden="true">*</span></label><input class="input" id="lg-name" placeholder="Ví dụ: Giải bóng chuyền nữ liên khoa" aria-describedby="lg-name-e"><p class="error-text" id="lg-name-e" role="alert" hidden></p></div>
+        <div class="field" id="fld-sport"><label class="label" for="lg-sport">Môn<span class="req" aria-hidden="true">*</span></label><input class="input" id="lg-sport" list="sports" placeholder="Ví dụ: Bóng chuyền" aria-describedby="lg-sport-e"><datalist id="sports"><option value="Bóng rổ"><option value="Cầu lông"><option value="Bóng chuyền"><option value="Bóng đá"><option value="Cờ vua"></datalist><p class="error-text" id="lg-sport-e" role="alert" hidden></p></div>
+        <p class="hint">Giải được tạo trên Sportech. Đội, lịch thi đấu và cài đặt giải quản lý trong trang chi tiết.</p>
+        <div class="modal__foot"><button type="button" class="btn btn--outline" data-close-modal>Hủy</button><button type="submit" class="btn" id="lg-save">Tạo giải</button></div>
+      </form>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+      var PILLS = [['Tất cả', '']].concat(Object.keys(D.status.league).map(function (k) { return [D.status.league[k].label, k]; }));
+      var sim = { noQuota: false };
+      var table = null, autoEmpty = false;
+
+      // League level in this Event: Event member permission; workspace leads read only.
+      function levelOf(ev, role, user) {
+        if (!ev.modules.league) return 'none';
+        var m = D.eventMember(ev.id, user.id);
+        if (m) return m.perms.league;
+        return ['admin', 'coordinator', 'orgowner'].indexOf(role) !== -1 ? 'view' : 'none';
+      }
+      // Remaining count exactly as the (simulated) Sportech API returns it.
+      function quota(ev) { var q = ev.leagueQuota || { total: 0, used: 0 }; return { total: q.total, remaining: sim.noQuota ? 0 : q.total - q.used }; }
+      function createReason(ev, ctx) {
+        if (levelOf(ev, ctx.role, ctx.user) !== 'manage') return null;
+        return quota(ev).remaining > 0 ? null : 'Hết lượt tạo giải: Event đã dùng hết ' + quota(ev).total + ' lượt theo entitlement. Liên hệ Workspace Admin để mua thêm lượt.';
+      }
+
+      function draw(ctx) {
+        var ev = ctx.event, lv = levelOf(ev, ctx.role, ctx.user);
+        if (lv === 'none') { UI.setState('forbidden'); return; }   // no tab, and not reachable by URL
+        if (UI.getState() === 'forbidden') UI.setState('data');
+        var list = D.leagues.filter(function (l) { return l.eventId === ev.id; }), q = quota(ev), manage = lv === 'manage';
+        $('#quota').textContent = q.remaining + '/' + q.total;
+        $('#count').textContent = list.length;
+        $('#count-sub').textContent = list.filter(function (l) { return l.status === 'ongoing'; }).length + ' đang diễn ra · ' + list.filter(function (l) { return l.status === 'not_started'; }).length + ' chưa bắt đầu';
+        $('#level').textContent = D.labels.permLevel[lv];
+        $('#level-sub').textContent = manage ? 'Tạo giải và thao tác trong chi tiết giải' : 'Chỉ xem danh sách và chi tiết giải';
+
+        var reason = createReason(ev, ctx);
+        ['#btn-create', '#btn-create-empty'].forEach(function (s) { $(s).hidden = !manage; UI.setDisabled($(s), reason); });
+        $('#create-hint').hidden = !reason; $('#create-hint').textContent = 'Hết lượt tạo giải (' + q.total + '/' + q.total + ' đã dùng).';
+        $('#empty-text').textContent = manage ? 'Tạo giải đầu tiên cho Event. Mỗi giải dùng một lượt; còn ' + q.remaining + ' lượt.' : 'Người có quyền League Quản lý trong Event sẽ tạo giải.';
+
+        $('#status-pills').innerHTML = PILLS.map(function (p, i) {
+          var n = list.filter(function (l) { return !p[1] || l.status === p[1]; }).length;
+          return '<button type="button" class="pill' + (i ? '' : ' is-active') + '" data-value="' + p[1] + '"' + (i ? '' : ' data-default') + ' aria-pressed="' + !i + '">' + p[0] + '<span class="pill__count">' + n + '</span></button>';
+        }).join('');
+        $('#rows').innerHTML = list.map(function (l) {
+          var href = 's30-league-detail.html?event=' + ev.id + '&id=' + l.id;
+          return '<tr data-row tabindex="0" class="is-clickable' + (l.status === 'cancelled' ? ' is-muted' : '') + '" data-href="' + href + '" data-f-status="' + l.status + '" data-search="' + esc(l.name) + '">' +
+            '<td><div class="cell-title">' + esc(l.name) + '</div></td><td>' + esc(l.sport) + '</td><td>' + D.badge('league', l.status) + '</td><td class="num">' + l.teams + '</td><td>' + D.personChip(l.createdBy) + '</td>' +
+            '<td><a class="link nowrap" href="' + href + '">Mở giải<span data-icon="chevron-right" data-icon-class="icon--sm"></span></a></td></tr>';
+        }).join('');
+        if (!table) table = UI.bindTable('#scope', { pageSize: 10 });
+        else table.reset();
+        if (!list.length && UI.getState() === 'data') { autoEmpty = true; UI.setState('empty'); }
+        else if (list.length && autoEmpty && UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+      }
+      UI.render(draw);
+      function redraw() { draw({ role: document.body.dataset.role, user: D.currentUser(), event: UI.event }); UI.refresh(); }
+
+      function setErr(key, msg) {
+        $('#fld-' + key).classList.toggle('has-error', !!msg);
+        $('#lg-' + key).setAttribute('aria-invalid', String(!!msg));
+        var e = $('#lg-' + key + '-e'); e.hidden = !msg; e.innerHTML = msg ? UI.icon('alert-triangle') + esc(msg) : '';
+      }
+      function openCreate() {
+        var ev = UI.event;
+        $('#m-league-d').textContent = 'Dùng 1 lượt tạo giải, còn ' + quota(ev).remaining + '/' + quota(ev).total + ' lượt.';
+        $('#lg-name').value = ''; $('#lg-sport').value = ''; setErr('name', ''); setErr('sport', '');
+        UI.openModal('m-league');
+      }
+      $('#f-league').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var ev = UI.event, name = $('#lg-name').value.trim(), sport = $('#lg-sport').value.trim();
+        var dup = D.leagues.some(function (l) { return l.eventId === ev.id && UI.norm(l.name) === UI.norm(name); });
+        setErr('name', !name ? 'Nhập tên giải.' : dup ? 'Event đã có giải tên này.' : '');
+        setErr('sport', !sport ? 'Nhập môn thi đấu.' : '');
+        if (!name || dup || !sport) { $('#m-league [aria-invalid="true"]').focus(); return; }
+        var btn = $('#lg-save');
+        UI.setLoading(btn, true);
+        setTimeout(function () {   // simulated Sportech call; the returned quota replaces the local one
+          UI.setLoading(btn, false);
+          if (quota(ev).remaining <= 0) { UI.closeModal('m-league'); UI.toast('Sportech từ chối: Event đã hết lượt tạo giải.', 'error'); redraw(); return; }
+          var lg = { id: 'lg-n' + Date.now(), eventId: ev.id, name: name, sport: sport, status: 'not_started', teams: 0, createdBy: D.currentUser().id };
+          D.leagues.push(lg);
+          ev.leagueQuota.used += 1;
+          UI.closeModal('m-league');
+          redraw();
+          UI.toast('Đã tạo "' + name + '" trên Sportech. Còn ' + quota(ev).remaining + ' lượt.', 'success');
+        }, 500);
+      });
+
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest('#btn-create, #btn-create-empty');
+        if (!t) return;
+        if (UI.getState() === 'empty') UI.setState('data');
+        openCreate();
+      });
+      $('#sim-quota').addEventListener('change', function (e) { sim.noQuota = e.target.checked; redraw(); });
+    })();
+  </script>
+</body>
+</html>

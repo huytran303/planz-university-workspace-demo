@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chi tiết yêu cầu · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body data-screen="s09">
+
+  <div class="page" data-state-root data-skeleton="detail">
+    <div class="page-header">
+      <div class="page-header__main" style="min-width:0">
+        <span class="page-header__icon" data-icon="file-text"></span>
+        <div style="min-width:0">
+          <nav class="breadcrumb" aria-label="Đường dẫn"><a href="s07-requests.html">Yêu cầu</a><span data-icon="chevron-right"></span><span id="crumb"></span></nav>
+          <h1 class="page-title" id="title">Chi tiết yêu cầu</h1>
+          <div class="row row--wrap" id="head-meta" style="margin-top:8px;gap:8px 14px"></div>
+        </div>
+      </div>
+      <div class="page-header__actions" id="head-actions"></div>
+    </div>
+
+    <div data-state-view="data" class="stack">
+      <div id="banners" class="stack stack--sm"></div>
+
+      <div class="grid grid--main-side">
+        <div class="stack">
+          <section class="card card--flat" aria-labelledby="sum-h">
+            <div class="card__head"><h2 class="card__title" id="sum-h"><span data-icon="file-text"></span>Nội dung yêu cầu</h2><span class="card__subtitle" id="sum-version"></span></div>
+            <dl class="dl" id="summary"></dl>
+          </section>
+
+          <section class="card card--flat" aria-labelledby="gates-h">
+            <div class="card__head">
+              <h2 class="card__title" id="gates-h"><span data-icon="badge-check"></span>Các cổng duyệt</h2>
+              <span class="card__subtitle" id="gates-sub"></span>
+            </div>
+            <ol class="timeline" id="gates"></ol>
+            <div class="demo-sim" style="margin-top:16px">
+              <span class="demo-sim__label"><span data-icon="info" data-icon-class="icon--sm"></span>Mô phỏng (chỉ có trong demo)</span>
+              <span id="sim-stale-text">Giả lập người gửi vừa gửi phiên bản mới trên máy chủ, trước khi bạn bấm duyệt.</span>
+              <button type="button" class="btn btn--sm btn--outline ml-auto" id="sim-stale" aria-pressed="false">Bật giả lập</button>
+            </div>
+          </section>
+
+          <section class="card card--flat" aria-labelledby="ver-h">
+            <div class="card__head"><h2 class="card__title" id="ver-h"><span data-icon="history"></span>Lịch sử phiên bản</h2></div>
+            <ol class="timeline" id="versions"></ol>
+          </section>
+        </div>
+
+        <aside class="stack" aria-label="Tóm tắt và cấp Event">
+          <section class="card" aria-labelledby="prog-h">
+            <h2 class="card__title" id="prog-h" style="margin-bottom:10px">Tiến độ duyệt</h2>
+            <div class="progress-label"><span id="prog-label"></span><span id="prog-pct"></span></div>
+            <div class="progress progress--green"><div class="progress__bar" id="prog-bar"></div></div>
+            <p class="text-xs muted" style="margin-top:10px">Cổng không áp dụng cho yêu cầu này sẽ không hiện và không chặn.</p>
+          </section>
+
+          <section class="card" id="grant" aria-labelledby="grant-h" hidden>
+            <div class="card__head"><h2 class="card__title" id="grant-h"><span data-icon="calendar-days"></span>Cấp Event</h2></div>
+            <div id="grant-body" class="stack"></div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stale version: server already has a newer version -->
+  <div class="overlay" id="m-stale" role="dialog" aria-modal="true" aria-labelledby="m-stale-t" data-static hidden>
+    <div class="modal">
+      <div class="modal__head">
+        <div class="row" style="align-items:flex-start;gap:14px">
+          <span class="modal__icon"><span data-icon="refresh"></span></span>
+          <div>
+            <h2 class="modal__title" id="m-stale-t">Yêu cầu đã có phiên bản mới</h2>
+            <p class="modal__desc" id="m-stale-d"></p>
+          </div>
+        </div>
+      </div>
+      <div class="alert alert--warning"><span data-icon="alert-triangle"></span><span>Quyết định bạn vừa nhập <strong>chưa được lưu</strong>. Tải lại để xem nội dung mới, sau đó duyệt lại trên đúng phiên bản.</span></div>
+      <div class="modal__foot"><button type="button" class="btn" id="m-stale-reload"><span data-icon="refresh"></span>Tải lại yêu cầu</button></div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+      var sim = { stale: false, noQuota: false, suspended: false };
+      var rq = null;
+
+      function roleLabelOf(personId) {
+        var p = D.person(personId), r = p && D.byId(D.roles, p.wsRoles[0]);
+        return r ? r.label : (p && p.wsRoles[0] === 'approver' ? 'Approver' : '');
+      }
+      function nowIso() { var d = new Date(); return D.TODAY + 'T' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+      function closedRequest() { return rq.status === 'rejected' || rq.status === 'cancelled'; }
+
+      function pickRequest(ctx) {
+        var visible = D.visibleRequests(), id = UI.qs('id');
+        if (id) return { rq: D.request(id), allowed: visible.indexOf(D.request(id)) !== -1 };
+        var def = D.request('rq-10');
+        return { rq: visible.indexOf(def) !== -1 ? def : (visible[0] || def), allowed: visible.length > 0 };
+      }
+
+      // ---------------- Header ----------------
+      function renderHeader(ctx) {
+        var unit = D.unit(rq.unitId), isAuthor = rq.requesterId === ctx.user.id;
+        $('#crumb').textContent = rq.code;
+        $('#title').textContent = rq.name;
+        $('#head-meta').innerHTML = '<span class="code">' + rq.code + '</span>' + D.badge('request', rq.status) +
+          '<span class="chip"><span data-icon="git-commit" data-icon-class="icon--sm"></span>' + (rq.version ? 'Phiên bản ' + rq.version : 'Chưa gửi') + '</span>' +
+          '<span class="text-sm row" style="gap:6px"><span data-icon="building" data-icon-class="icon--sm"></span><a class="link" href="s06-unit-detail.html?id=' + unit.id + '">' + esc(unit.name) + '</a></span>' +
+          '<span class="text-sm row" style="gap:6px">' + D.avatar(rq.requesterId, 'sm') + esc(D.person(rq.requesterId).name) + (isAuthor ? ' (bạn)' : '') + '</span>' +
+          (rq.submittedAt ? '<span class="text-sm muted">Gửi lúc ' + D.fmtDateTime(rq.submittedAt) + '</span>' : '');
+        var actions = '';
+        if (isAuthor && rq.status === 'draft') actions += '<a class="btn btn--outline" href="s08-request-form.html?id=' + rq.id + '"><span data-icon="pencil"></span>Sửa nháp</a>';
+        if (isAuthor && ['submitted', 'in_review', 'approved'].indexOf(rq.status) !== -1) {
+          actions += '<button type="button" class="btn btn--danger-outline" id="btn-cancel"><span data-icon="x"></span>Rút yêu cầu</button>';
+          actions += '<a class="btn btn--outline" href="s08-request-form.html?id=' + rq.id + '&mode=new-version"><span data-icon="send"></span>Gửi phiên bản mới</a>';
+        }
+        $('#head-actions').innerHTML = actions;
+      }
+
+      // ---------------- Banners ----------------
+      function renderBanners(ctx) {
+        var out = [], unit = D.unit(rq.unitId), mine = D.approvalsFor().filter(function (a) { return a.request === rq; });
+        if (rq.status === 'rejected') {
+          var rj = D.liveGates(rq).filter(function (g) { return g.state === 'rejected'; })[0];
+          out.push('<div class="alert alert--danger" role="status"><span data-icon="circle-x"></span><div><p class="alert__title">Yêu cầu bị từ chối ở cổng ' + D.labels.gate[rj.key] + '</p><p>' + esc(rj.reason) + '</p><p class="text-xs muted" style="margin-top:4px">' + esc(D.person(rj.by).name) + ' · ' + D.fmtDateTime(rj.at) + ' · phiên bản ' + rj.v + '. Yêu cầu bị từ chối không được cấp Event.</p></div></div>');
+        }
+        if (rq.status === 'cancelled') out.push('<div class="alert"><span data-icon="info"></span><div><p class="alert__title">Người gửi đã rút yêu cầu</p><p>' + esc(rq.cancelledReason || 'Không ghi lý do.') + ' Lịch sử và các quyết định đã ghi vẫn được giữ.</p></div></div>');
+        if (rq.status === 'converted') {
+          var ev = D.event(rq.eventId);
+          out.push('<div class="alert alert--success"><span data-icon="circle-check"></span><div><p class="alert__title">Đã cấp Event ' + ev.code + '</p><p>' + esc(ev.name) + ' · ' + D.badge('phase', ev.phase, 'badge--sm') + '</p></div><div class="alert__actions"><a class="btn btn--sm btn--outline" href="s11-event-overview.html?event=' + ev.id + '">Mở Event<span data-icon="arrow-right" data-icon-class="icon--sm"></span></a></div></div>');
+        }
+        if (rq.status === 'approved' && !D.can('event.grant')) out.push('<div class="alert alert--info"><span data-icon="info"></span><span>Đã đủ các cổng bắt buộc. Yêu cầu chờ Coordinator hoặc Workspace Admin cấp Event.</span></div>');
+        if (mine.length) out.push('<div class="alert alert--info"><span data-icon="badge-check"></span><span>Bạn đang được gán duyệt cổng <strong>' + mine.map(function (a) { return D.labels.gate[a.gate.key]; }).join(', ') + '</strong> trên phiên bản ' + rq.version + '.</span></div>');
+        if (unit.status === 'inactive' && rq.status !== 'converted') out.push('<div class="alert alert--warning"><span data-icon="alert-triangle"></span><span>' + esc(unit.name) + ' đang ngừng hoạt động. Yêu cầu cũ vẫn xem được nhưng không gửi được yêu cầu mới.</span></div>');
+        $('#banners').innerHTML = out.join('');
+      }
+
+      // ---------------- Summary (fields of S08) ----------------
+      function renderSummary(ctx) {
+        var L = D.labels, budget = D.requestBudgetVisible(rq)
+          ? D.fmtMoney(rq.budget)
+          : '<span class="lock-text"><span data-icon="lock"></span>Chỉ người gửi, Finance Officer và Workspace Admin xem được</span>';
+        var rows = [
+          ['Tên sự kiện', esc(rq.name)],
+          ['Đơn vị', esc(D.unit(rq.unitId).name)],
+          ['Mục đích', esc(rq.purpose)],
+          ['Đối tượng', L.audience[rq.audience]],
+          ['Thời gian', D.fmtRange(rq.start, rq.end)],
+          ['Sĩ số dự kiến', rq.headcount.toLocaleString('vi-VN') + ' người'],
+          ['Nguồn tiền', L.fundSource[rq.fundSource]],
+          ['Ngân sách đề nghị', budget],
+          ['Chỗ', L.venueType[rq.venueType] + (rq.venueName ? ' · ' + esc(rq.venueName) : '')],
+          ['Qua đêm', rq.overnight ? 'Có' : 'Không'],
+          ['Cố vấn xác nhận', D.personChip(rq.advisorId)],
+          ['Ghi chú', rq.note ? esc(rq.note) : '<span class="muted">Không có</span>']
+        ];
+        $('#summary').innerHTML = rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('');
+        $('#sum-version').textContent = rq.version ? 'Đang xem phiên bản ' + rq.version : 'Bản nháp, chưa gửi';
+      }
+
+      // ---------------- Gates timeline ----------------
+      var GATE_ICON = { approved: 'check', rejected: 'x', pending: 'hourglass', stale: 'history', blocked: 'alert-triangle', closed: 'circle-dashed', waiting: 'circle-dashed' };
+      var GATE_TONE = { approved: 'success', rejected: 'danger', pending: 'pending', stale: 'muted', blocked: 'warning', closed: 'muted', waiting: 'muted' };
+      function renderGates(ctx) {
+        var live = D.liveGates(rq);
+        if (!live.length) {
+          $('#gates').innerHTML = '<li class="empty-inline">Các cổng được sinh khi yêu cầu được gửi. Bản nháp chưa có cổng duyệt.</li>';
+          $('#gates-sub').textContent = '';
+          return;
+        }
+        var approved = live.filter(function (g) { return g.state === 'approved'; }).length;
+        $('#gates-sub').textContent = approved + '/' + live.length + ' cổng đã duyệt';
+        $('#gates').innerHTML = live.map(function (g) {
+          var state = (g.state === 'pending' && closedRequest()) ? 'closed' : g.state;
+          var history = rq.gates.filter(function (h) { return h.key === g.key && h !== g && h.state === 'stale'; });
+          var assignee = g.key === 'coord'
+            ? D.personChip(g.assigneeId) + '<span class="text-xs muted">hoặc Coordinator, Workspace Admin khác</span>'
+            : D.personChip(g.assigneeId) + '<span class="text-xs muted">' + roleLabelOf(g.assigneeId) + '</span>';
+          var decided = g.at ? '<p class="timeline__meta">' + (g.state === 'rejected' ? 'Từ chối' : 'Duyệt') + ' bởi ' + esc(D.person(g.by).name) + ' · ' + D.fmtDateTime(g.at) + ' · trên phiên bản ' + g.v + '</p>' : (state === 'pending' ? '<p class="timeline__meta">Chờ quyết định trên phiên bản ' + g.v + '</p>' : '');
+          var actions = '';
+          if (D.canDecideGate(rq, g)) {
+            actions = '<div class="timeline__actions"><button type="button" class="btn btn--sm" data-approve="' + g.key + '"><span data-icon="check"></span>Duyệt</button><button type="button" class="btn btn--sm btn--danger-outline" data-reject="' + g.key + '"><span data-icon="x"></span>Từ chối</button></div>';
+          } else if (state === 'pending' && rq.requesterId === ctx.user.id && (g.assigneeId === ctx.user.id || (g.key === 'coord' && D.can('gate.coord')))) {
+            actions = '<p class="hint" style="margin-top:8px">Bạn là người gửi yêu cầu này. Policy của workspace không cho tự duyệt.</p>';
+          }
+          return '<li class="timeline__item timeline__item--' + GATE_TONE[state] + '"><span class="timeline__marker"><span data-icon="' + GATE_ICON[state] + '"></span></span><div class="timeline__body">' +
+            '<div class="timeline__head"><span class="timeline__title">Cổng ' + D.labels.gate[g.key] + '</span>' + D.badge('gate', state) + '</div>' +
+            '<div class="row row--wrap" style="margin-top:6px;gap:8px">' + assignee + '</div>' + decided +
+            (g.reason ? '<div class="timeline__note"><strong>Lý do:</strong> ' + esc(g.reason) + '</div>' : '') +
+            (g.state === 'blocked' ? '<div class="timeline__note">Chưa có người duyệt cho cổng này. Đã cảnh báo Workspace Admin; cổng chưa thể qua.</div>' : '') +
+            history.map(function (h) { return '<p class="timeline__meta" style="margin-top:6px">' + D.badge('gate', 'stale', 'badge--sm') + ' Quyết định của ' + esc(D.person(h.by).name) + ' trên phiên bản ' + h.v + ' (' + D.fmtDateTime(h.at) + ') hết hiệu lực khi có phiên bản mới.</p>'; }).join('') +
+            actions + '</div></li>';
+        }).join('');
+        var pct = Math.round(approved / live.length * 100);
+        $('#prog-label').textContent = approved + ' trên ' + live.length + ' cổng bắt buộc';
+        $('#prog-pct').textContent = pct + '%';
+        $('#prog-bar').style.width = pct + '%';
+      }
+
+      // ---------------- Versions ----------------
+      function renderVersions() {
+        if (!rq.versions.length) { $('#versions').innerHTML = '<li class="empty-inline">Chưa có phiên bản nào được gửi.</li>'; return; }
+        $('#versions').innerHTML = rq.versions.slice().reverse().map(function (v) {
+          var isCurrent = v.v === rq.version;
+          var staled = rq.gates.filter(function (g) { return g.state === 'stale' && g.v === v.v; });
+          return '<li class="timeline__item timeline__item--' + (isCurrent ? 'success' : 'muted') + '"><span class="timeline__marker"><span data-icon="git-commit"></span></span><div class="timeline__body">' +
+            '<div class="timeline__head"><span class="timeline__title">Phiên bản ' + v.v + '</span>' + (isCurrent ? '<span class="badge badge--info badge--sm">Đang mở</span>' : '') + '</div>' +
+            '<p class="timeline__meta">' + esc(D.person(v.by).name) + ' · ' + D.fmtDateTime(v.at) + '</p>' +
+            '<div class="timeline__note">' + esc(v.summary) + (staled.length ? '<br><span class="text-xs muted">Quyết định hết hiệu lực sau bản này: ' + staled.map(function (g) { return 'cổng ' + D.labels.gate[g.key]; }).join(', ') + '</span>' : '') + '</div></div></li>';
+        }).join('');
+      }
+
+      // ---------------- Grant block (S09 "Khối cấp Event") ----------------
+      function grantReasons(owner, amount) {
+        var plan = D.planSummary(), fund = D.fundSummary(), out = [];
+        if (rq.status !== 'approved') out.push('Yêu cầu không còn ở trạng thái Đã duyệt.');
+        if (sim.suspended || D.workspace.status === 'suspended') out.push('Workspace đang Suspended, không cấp Event mới.');
+        if (sim.noQuota || plan.remaining <= 0) out.push('Gói Planz đã hết quota Event (' + plan.quota + '/' + plan.quota + '). Org Owner cần mua thêm quota.');
+        if (!owner) out.push('Chưa chọn Event Owner.');
+        if (amount === null || isNaN(amount) || amount < 0) out.push('Nhập hạn mức từ 0 ₫ trở lên.');
+        else {
+          if (amount > rq.budget) out.push('Hạn mức vượt ngân sách đã duyệt (' + D.fmtMoney(rq.budget) + ').');
+          if (rq.fundSource === 'fund' && amount > fund.remaining) out.push('Hạn mức vượt phần quỹ còn phân bổ được (' + D.fmtMoney(fund.remaining) + ').');
+        }
+        return out;
+      }
+      function renderGrant(ctx) {
+        var box = $('#grant');
+        box.hidden = !(D.can('event.grant') && (rq.status === 'approved' || rq.status === 'converted'));
+        if (box.hidden) return;
+        var fund = D.fundSummary(), plan = D.planSummary();
+        if (rq.status === 'converted') {
+          var ev = D.event(rq.eventId);
+          $('#grant-body').innerHTML = '<div class="alert alert--success"><span data-icon="circle-check"></span><div><p class="alert__title">Đã cấp ' + ev.code + '</p><p>Owner: ' + esc(D.person(ev.ownerId).name) + ' · Hạn mức ' + D.fmtMoney(ev.allocation) + '</p></div></div>' +
+            '<p class="hint">Mỗi yêu cầu chỉ cấp một Event. Bấm cấp lần nữa sẽ mở Event đã có, không tạo Event thứ hai.</p>' +
+            '<div class="row"><button type="button" class="btn btn--outline" id="btn-grant">Cấp Event</button><a class="btn" href="s11-event-overview.html?event=' + ev.id + '">Mở Event<span data-icon="arrow-right"></span></a></div>';
+          return;
+        }
+        var self = rq.fundSource === 'self';
+        var members = D.people.filter(function (p) { return p.invite === 'accepted' && !p.external; });
+        $('#grant-body').innerHTML =
+          '<dl class="dl" style="grid-template-columns:1fr auto;font-size:13px">' +
+          '<dt>Ngân sách đã duyệt</dt><dd class="num">' + D.fmtMoney(rq.budget) + '</dd>' +
+          (self ? '<dt>Nguồn tiền</dt><dd>Tự túc</dd>' : '<dt>Quỹ còn phân bổ được</dt><dd class="num">' + D.fmtMoney(fund.remaining) + '</dd>') +
+          '<dt>Quota Event của gói</dt><dd class="num">' + (sim.noQuota ? 0 : plan.remaining) + '/' + plan.quota + ' còn lại</dd></dl>' +
+          '<div class="field"><label class="label" for="g-owner">Event Owner<span class="req" aria-hidden="true">*</span></label><select class="select" id="g-owner" required><option value="">Chọn thành viên workspace</option>' +
+          members.map(function (p) { return '<option value="' + p.id + '"' + (p.id === rq.requesterId ? ' selected' : '') + '>' + esc(p.name) + (p.id === rq.requesterId ? ' (người gửi)' : '') + '</option>'; }).join('') + '</select>' +
+          '<p class="hint">Owner phải là thành viên workspace. Mặc định là người gửi yêu cầu.</p></div>' +
+          '<div class="field" id="f-amount"><label class="label" for="g-amount">Hạn mức cấp<span class="req" aria-hidden="true">*</span></label><div class="input-affix"><input class="input num" id="g-amount" inputmode="numeric" value="' + fmtNum(self ? 0 : rq.budget) + '"' + (self ? ' readonly' : '') + ' aria-describedby="g-amount-h"><span class="input-affix__suffix">₫</span></div>' +
+          '<p class="hint" id="g-amount-h">' + (self ? 'Nguồn tự túc: hạn mức quỹ trường bằng 0. Event vẫn được tạo, nhưng không ghi expense từ quỹ trường.' : 'Bằng số đã duyệt, hoặc thấp hơn nếu bạn muốn cấp ít hơn.') + '</p></div>' +
+          '<div class="field"><label class="label" for="g-tpl">Mẫu checklist</label><select class="select" id="g-tpl"><option value="">Không dùng mẫu</option>' + D.templates.filter(function (t) { return t.status === 'active'; }).map(function (t) { return '<option value="' + t.id + '">' + esc(t.name) + '</option>'; }).join('') + '</select><p class="hint">Task trong mẫu được sao vào Event; sửa mẫu sau này không đổi Event đã cấp.</p></div>' +
+          '<div class="stack stack--sm"><button type="button" class="btn btn--block" id="btn-grant"><span data-icon="calendar-days"></span>Cấp Event</button><ul class="hint" id="grant-reasons" style="margin:0;padding-left:18px"></ul></div>' +
+          '<div class="demo-sim"><span class="demo-sim__label"><span data-icon="info" data-icon-class="icon--sm"></span>Mô phỏng</span>' +
+          '<label class="choice"><input type="checkbox" id="sim-quota"' + (sim.noQuota ? ' checked' : '') + '>Hết quota gói</label>' +
+          '<label class="choice"><input type="checkbox" id="sim-susp"' + (sim.suspended ? ' checked' : '') + '>Workspace Suspended</label></div>';
+        validateGrant();
+      }
+      function fmtNum(n) { return n === null || isNaN(n) ? '' : String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+      function parseAmount(v) { var s = String(v).replace(/[^\d-]/g, ''); return s === '' ? null : parseInt(s, 10); }
+      function validateGrant() {
+        var btn = $('#btn-grant');
+        if (!btn || rq.status !== 'approved') return [];
+        var owner = $('#g-owner').value, amount = parseAmount($('#g-amount').value);
+        var reasons = grantReasons(owner, amount);
+        var amountBad = reasons.some(function (r) { return r.indexOf('Hạn mức') === 0 || r.indexOf('Nhập hạn mức') === 0; });
+        $('#f-amount').classList.toggle('has-error', amountBad);
+        $('#g-amount').setAttribute('aria-invalid', String(amountBad));
+        $('#grant-reasons').innerHTML = reasons.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('');
+        UI.setDisabled(btn, reasons.length ? reasons[0] : null);
+        return reasons;
+      }
+
+      // ---------------- Render ----------------
+      UI.render(function (ctx) {
+        var pick = pickRequest(ctx);
+        rq = pick.rq;
+        if (!pick.allowed) { UI.setState('forbidden'); return; }
+        if (UI.getState() === 'forbidden') UI.setState('data');
+        renderHeader(ctx); renderBanners(ctx); renderSummary(ctx); renderGates(ctx); renderVersions(); renderGrant(ctx);
+      });
+
+      function afterChange(msg, type) {
+        UI.renderChrome();     // sidebar approval count
+        var ctx = { role: document.body.dataset.role, user: D.currentUser() };
+        renderHeader(ctx); renderBanners(ctx); renderGates(ctx); renderVersions(); renderGrant(ctx); UI.refresh();
+        if (msg) UI.toast(msg, type);
+      }
+      function recomputeStatus() {
+        var live = D.liveGates(rq);
+        if (live.every(function (g) { return g.state === 'approved'; })) rq.status = 'approved';
+        else if (live.some(function (g) { return g.state === 'approved'; })) rq.status = 'in_review';
+      }
+
+      // ---------------- Approve / reject ----------------
+      function decide(key, approve) {
+        var gate = D.liveGates(rq).filter(function (g) { return g.key === key; })[0];
+        var label = D.labels.gate[key];
+        UI.confirm(approve
+          ? { title: 'Duyệt cổng ' + label + '?', body: 'Quyết định được ghi trên phiên bản ' + rq.version + ' của "' + esc(rq.name) + '". Nếu người gửi sửa nội dung, quyết định này sẽ hết hiệu lực.', confirmText: 'Duyệt', icon: 'badge-check' }
+          : { title: 'Từ chối cổng ' + label + '?', body: 'Yêu cầu sẽ chuyển sang Từ chối và không được cấp Event. Người gửi thấy lý do của bạn.', danger: true, requireReason: true, reasonLabel: 'Lý do từ chối', reasonPlaceholder: 'Ví dụ: Thiếu phương án an toàn cho phần qua đêm', confirmText: 'Từ chối' }
+        ).then(function (res) {
+          if (!res.ok) return;
+          if (sim.stale) { openStale(); return; }          // server version changed: decision is NOT saved
+          var actor = D.currentUser().id;
+          gate.state = approve ? 'approved' : 'rejected'; gate.at = nowIso(); gate.by = actor; gate.v = rq.version;
+          if (!approve) { gate.reason = res.reason; rq.status = 'rejected'; } else recomputeStatus();
+          D.audit.unshift({ id: 'au-' + Date.now(), at: gate.at, actorId: actor, action: approve ? 'gate.approve' : 'gate.reject', target: rq.id, version: rq.version, detail: (approve ? 'Duyệt' : 'Từ chối') + ' cổng ' + label, reason: res.reason || undefined });
+          afterChange(approve
+            ? (rq.status === 'approved' ? 'Đã duyệt cổng ' + label + '. Yêu cầu đã đủ cổng, chờ cấp Event.' : 'Đã duyệt cổng ' + label + ' trên phiên bản ' + rq.version + '.')
+            : 'Đã từ chối. Yêu cầu chuyển sang Từ chối.', approve ? 'success' : 'info');
+        });
+      }
+      function openStale() {
+        $('#m-stale-d').textContent = 'Người gửi vừa gửi phiên bản ' + (rq.version + 1) + ' lúc ' + D.fmtDateTime(nowIso()) + '. Màn của bạn đang hiển thị phiên bản ' + rq.version + '.';
+        UI.openModal('m-stale');
+      }
+      $('#m-stale-reload').addEventListener('click', function () {
+        UI.closeModal('m-stale');
+        UI.setState('loading');
+        setTimeout(function () {
+          var at = nowIso(), from = rq.headcount, next = rq.version + 1;
+          rq.headcount = from + 10;
+          // Every decision on the edited version becomes stale; affected gates go back to pending on the new version.
+          D.liveGates(rq).forEach(function (g) {
+            if (g.state === 'approved') { g.state = 'stale'; rq.gates.push({ key: g.key, assigneeId: g.assigneeId, state: 'pending', v: next }); }
+            else if (g.state === 'pending') g.v = next;
+          });
+          rq.version = next; rq.status = 'in_review';
+          rq.versions.push({ v: next, at: at, by: rq.requesterId, summary: 'Sĩ số ' + from + ' → ' + rq.headcount });
+          sim.stale = false; syncSimButton();
+          UI.setState('data');
+          var ctx = { role: document.body.dataset.role, user: D.currentUser() };
+          renderSummary(ctx); afterChange('Đã tải phiên bản ' + next + '. Quyết định vừa nhập không được lưu, hãy duyệt lại.', 'warning');
+        }, 700);
+      });
+
+      // ---------------- Cancel (author) ----------------
+      function cancelRequest() {
+        UI.confirm({ title: 'Rút yêu cầu này?', body: 'Yêu cầu chuyển sang Đã rút và không được cấp Event. Lịch sử, các phiên bản và quyết định đã ghi vẫn được giữ.', danger: true, confirmText: 'Rút yêu cầu', cancelText: 'Giữ yêu cầu' })
+          .then(function (res) {
+            if (!res.ok) return;
+            rq.status = 'cancelled'; rq.cancelledReason = 'Người gửi rút yêu cầu lúc ' + D.fmtDateTime(nowIso()) + '.';
+            afterChange('Đã rút yêu cầu.', 'info');
+          });
+      }
+
+      // ---------------- Grant ----------------
+      function grant(btn) {
+        if (rq.status === 'converted') {   // idempotent: second click opens the existing Event
+          var existing = D.grantEvent(rq.id).event;
+          UI.toast('Yêu cầu này đã có ' + existing.code + '. Đang mở Event đã cấp, không tạo Event mới.', 'info');
+          setTimeout(function () { location.href = 's11-event-overview.html?event=' + existing.id; }, 900);
+          return;
+        }
+        if (validateGrant().length) return;
+        var owner = $('#g-owner').value, amount = parseAmount($('#g-amount').value), tpl = $('#g-tpl').value;
+        UI.confirm({ title: 'Cấp Event cho "' + esc(rq.name) + '"?', body: 'Owner: <strong>' + esc(D.person(owner).name) + '</strong> · Hạn mức: <strong>' + D.fmtMoney(amount) + '</strong>' + (rq.fundSource === 'fund' ? ', trừ vào phần quỹ còn phân bổ.' : '.') + ' Dùng 1 quota Event của gói.', confirmText: 'Cấp Event', icon: 'calendar-days' })
+          .then(function (res) {
+            if (!res.ok) return;
+            UI.setLoading(btn, true);
+            setTimeout(function () {
+              var r = D.grantEvent(rq.id, owner, amount, tpl || null);
+              UI.setLoading(btn, false);
+              afterChange('Đã cấp ' + r.event.code + '. Hạn mức ' + D.fmtMoney(amount) + ' đã trừ vào quỹ, audit đã ghi một dòng.', 'success');
+            }, 600);
+          });
+      }
+
+      // ---------------- Events ----------------
+      function syncSimButton() {
+        var b = $('#sim-stale');
+        b.setAttribute('aria-pressed', String(sim.stale));
+        b.textContent = sim.stale ? 'Tắt giả lập' : 'Bật giả lập';
+        $('#sim-stale-text').textContent = sim.stale
+          ? 'Đang bật: lần bấm Duyệt hoặc Từ chối tiếp theo sẽ gặp lỗi lệch phiên bản.'
+          : 'Giả lập người gửi vừa gửi phiên bản mới trên máy chủ, trước khi bạn bấm duyệt.';
+      }
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-approve], [data-reject], #btn-cancel, #btn-grant, #sim-stale');
+        if (!t) return;
+        if (t.dataset.approve) decide(t.dataset.approve, true);
+        else if (t.dataset.reject) decide(t.dataset.reject, false);
+        else if (t.id === 'btn-cancel') cancelRequest();
+        else if (t.id === 'btn-grant') grant(t);
+        else if (t.id === 'sim-stale') { sim.stale = !sim.stale; syncSimButton(); }
+      });
+      document.addEventListener('input', function (e) { if (e.target.closest('#grant')) validateGrant(); });
+      document.addEventListener('focusout', function (e) { if (e.target.id === 'g-amount') e.target.value = fmtNum(parseAmount(e.target.value)); });
+      document.addEventListener('change', function (e) {
+        if (e.target.id === 'sim-quota') { sim.noQuota = e.target.checked; renderGrant(); UI.refresh(); }
+        else if (e.target.id === 'sim-susp') { sim.suspended = e.target.checked; renderGrant(); UI.refresh(); }
+        else if (e.target.closest('#grant')) validateGrant();
+      });
+    })();
+  </script>
+</body>
+</html>

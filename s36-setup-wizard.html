@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wizard khai trương · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .wz { max-width: 960px; width: 100%; margin: 0 auto; }
+    .wz .stepper__step { font-size: 12px; line-height: 1.3; }
+    .wz .stepper__step button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+    .wz .stepper__step button:focus-visible { box-shadow: var(--focus-ring); border-radius: 999px; }
+    .wz-body { max-width: 680px; }
+    .add-row { display: grid; grid-template-columns: minmax(0, 1fr) 180px auto; gap: 10px; align-items: end; }
+    .add-row--2 { grid-template-columns: minmax(0, 1fr) auto; }
+    #step-h:focus { outline: none; }
+    .wz-foot { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--color-stroke1-app); padding-top: 16px; margin-top: 8px; }
+  </style>
+</head>
+<body data-screen="s36" data-layout="wizard">
+
+  <div class="wz stack" data-state-root data-skeleton="detail">
+    <div class="page-header" style="margin:0">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="graduation-cap"></span>
+        <div>
+          <h1 class="page-title">Khai trương workspace cho trường mới</h1>
+          <p class="page-subtitle" id="wz-sub">Bảy bước, quay lại sửa được. Chưa có gì được tạo cho tới khi bấm Hoàn tất.</p>
+        </div>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack" id="wizard"></div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="package"></span></div>
+        <p class="state-block__title">Tổ chức chưa có gói Planz còn hạn</p>
+        <p class="state-block__text">Cần gói còn hạn để khai trương workspace mới. Org Owner xem và gia hạn gói trước.</p>
+        <a class="btn" href="s24-plan.html"><span data-icon="package"></span>Xem gói Planz</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+      var STEPS = [
+        ['Trường và workspace', 'Thông tin trường và workspace'],
+        ['Năm học, tiền tệ', 'Năm học và tiền tệ'],
+        ['Đơn vị', 'Đơn vị'],
+        ['Người điều phối', 'Người điều phối'],
+        ['Quỹ ban đầu', 'Quỹ ban đầu'],
+        ['Lời mời', 'Lời mời'],
+        ['Quota gói', 'Xem quota gói']
+      ];
+      var INVITE_ROLES = { admin: 'Workspace Admin', coordinator: 'Coordinator', finance: 'Finance Officer', facilities: 'Facilities', advisor: 'Unit Advisor', requester: 'Requester' };
+      var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      var form = { orgName: '', shortName: '', wsName: '', ownerEmail: '', year: '2027–2028', yearStart: '2027-09-01', yearEnd: '2028-08-31', currency: 'VND', units: [], skipUnits: false, coordinators: [], fund: '0', invites: [] };
+      var step = 0, maxStep = 0, created = null, creating = false, slow = false;
+
+      function fmtNum(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+      function parseNum(v) { var s = String(v).replace(/[^\d]/g, ''); return s === '' ? null : parseInt(s, 10); }
+      function field(id, label, input, opts) {
+        opts = opts || {};
+        return '<div class="field' + (opts.span ? ' span-2' : '') + '" id="f-' + id + '"><label class="label" for="' + id + '">' + label + (opts.req ? '<span class="req" aria-hidden="true">*</span>' : '') + '</label>' + input +
+          (opts.hint ? '<p class="hint">' + opts.hint + '</p>' : '') + '<p class="error-text" id="' + id + '-e" role="alert" hidden><span data-icon="alert-triangle"></span><span></span></p></div>';
+      }
+      function input(id, val, attrs) { return '<input class="input" id="' + id + '" value="' + esc(val) + '" aria-describedby="' + id + '-e"' + (attrs || '') + '>'; }
+      function setErr(id, msg) {
+        var f = $('#f-' + id); if (!f) return;
+        f.classList.toggle('has-error', !!msg); $('#' + id).setAttribute('aria-invalid', String(!!msg));
+        $('#' + id + '-e').hidden = !msg; $('#' + id + '-e span:last-child').textContent = msg || '';
+      }
+      function rmBtn(kind, i, label) { return '<button type="button" class="btn btn--sm btn--ghost btn--icon" data-rm="' + kind + '" data-i="' + i + '" aria-label="Bỏ ' + esc(label) + '"><span data-icon="x"></span></button>'; }
+
+      // ---------------- Steps ----------------
+      function stepHtml() {
+        switch (step) {
+          case 0: return '<div class="form-grid">' +
+            field('orgName', 'Tên trường', input('orgName', form.orgName, ' placeholder="Ví dụ: Đại học Bình Minh"'), { req: true }) +
+            field('shortName', 'Tên viết tắt', input('shortName', form.shortName, ' placeholder="Ví dụ: ĐH Bình Minh"')) +
+            field('wsName', 'Tên workspace', input('wsName', form.wsName, ' placeholder="Ví dụ: Sự kiện sinh viên"'), { req: true, hint: 'Loại workspace: University.' }) +
+            field('ownerEmail', 'Email Org Owner', input('ownerEmail', form.ownerEmail, ' type="email" placeholder="ten@truong.edu.vn"'), { req: true, hint: 'Người chịu trách nhiệm cao nhất của tổ chức. Cần ít nhất một Org Owner.' }) + '</div>';
+          case 1: return '<div class="form-grid">' +
+            field('year', 'Năm học', input('year', form.year, ' placeholder="2027–2028"'), { req: true, hint: 'Dạng 2027–2028.' }) +
+            field('currency', 'Tiền tệ', '<select class="select" id="currency" aria-describedby="currency-e"><option value="VND"' + (form.currency === 'VND' ? ' selected' : '') + '>VND, đồng Việt Nam</option><option value="USD"' + (form.currency === 'USD' ? ' selected' : '') + '>USD, đô la Mỹ</option></select>', { req: true, hint: 'Không đổi được sau khi workspace đã có expense.' }) +
+            field('yearStart', 'Bắt đầu năm học', input('yearStart', form.yearStart, ' type="date"'), { req: true }) +
+            field('yearEnd', 'Kết thúc năm học', input('yearEnd', form.yearEnd, ' type="date"'), { req: true }) + '</div>';
+          case 2: return '<div class="stack">' +
+            '<div class="add-row">' + field('unitName', 'Tên đơn vị', input('unitName', '', ' placeholder="Ví dụ: Đoàn trường"')) +
+            '<div class="field"><label class="label" for="unitType">Loại</label><select class="select" id="unitType">' + Object.keys(D.labels.unitType).map(function (k) { return '<option value="' + k + '">' + D.labels.unitType[k] + '</option>'; }).join('') + '</select></div>' +
+            '<div style="padding-bottom:2px"><button type="button" class="btn btn--outline" id="add-unit"><span data-icon="plus"></span>Thêm</button></div></div>' +
+            (form.units.length ? '<ul class="list">' + form.units.map(function (u, i) { return '<li class="list__item"><span data-icon="building"></span><span class="list__main" style="flex:1"><span class="list__title">' + esc(u.name) + '</span> <span class="list__meta">' + D.labels.unitType[u.type] + '</span></span>' + rmBtn('units', i, u.name) + '</li>'; }).join('') + '</ul>' : '<p class="empty-inline">Chưa thêm đơn vị nào.</p>') +
+            '<div class="field" id="f-skipUnits"><label class="choice"><input type="checkbox" id="skipUnits"' + (form.skipUnits ? ' checked' : '') + (form.units.length ? ' disabled' : '') + ' aria-describedby="skipUnits-e">Bỏ qua, thêm đơn vị sau ở màn Đơn vị</label><p class="error-text" id="skipUnits-e" role="alert" hidden><span data-icon="alert-triangle"></span><span></span></p></div></div>';
+          case 3: return '<div class="stack"><p class="text-sm" style="margin:0">Coordinator cấp Event, duyệt cổng Điều phối và theo dõi toàn bộ sự kiện của workspace.</p>' +
+            '<div class="add-row add-row--2">' + field('coordEmail', 'Email người điều phối', input('coordEmail', '', ' type="email" placeholder="ten@truong.edu.vn"')) +
+            '<div style="padding-bottom:2px"><button type="button" class="btn btn--outline" id="add-coord"><span data-icon="plus"></span>Thêm</button></div></div>' +
+            (form.coordinators.length ? '<ul class="list">' + form.coordinators.map(function (e, i) { return '<li class="list__item"><span data-icon="user"></span><span class="list__main" style="flex:1"><span class="list__title">' + esc(e) + '</span> <span class="list__meta">Coordinator</span></span>' + rmBtn('coordinators', i, e) + '</li>'; }).join('') + '</ul>' : '<p class="empty-inline">Chưa có người điều phối. Có thể mời sau ở Thành viên.</p>') + '</div>';
+          case 4: return '<div class="form-grid">' +
+            field('fund', 'Quỹ ban đầu', '<div class="input-affix"><input class="input num" id="fund" inputmode="numeric" value="' + esc(form.fund) + '" aria-describedby="fund-e"><span class="input-affix__suffix">' + (form.currency === 'VND' ? '₫' : '$') + '</span></div>', { req: true, hint: 'Nhập 0 nếu trường chưa cấp quỹ. Finance Officer điều chỉnh quỹ sau ở màn Quỹ workspace.' }) + '</div>';
+          case 5:
+            var pre = form.coordinators.filter(function (e) { return !form.invites.some(function (x) { return x.email === e; }); });
+            return '<div class="stack"><div class="add-row">' + field('invEmail', 'Email', input('invEmail', '', ' type="email" placeholder="ten@truong.edu.vn"')) +
+              '<div class="field"><label class="label" for="invRole">Vai trò</label><select class="select" id="invRole">' + Object.keys(INVITE_ROLES).map(function (k) { return '<option value="' + k + '">' + INVITE_ROLES[k] + '</option>'; }).join('') + '</select></div>' +
+              '<div style="padding-bottom:2px"><button type="button" class="btn btn--outline" id="add-inv"><span data-icon="plus"></span>Thêm</button></div></div>' +
+              '<ul class="list">' + '<li class="list__item"><span data-icon="shield"></span><span class="list__main" style="flex:1"><span class="list__title">' + esc(form.ownerEmail) + '</span> <span class="list__meta">Org Owner, từ bước 1</span></span></li>' +
+              pre.map(function (e) { return '<li class="list__item"><span data-icon="user"></span><span class="list__main" style="flex:1"><span class="list__title">' + esc(e) + '</span> <span class="list__meta">Coordinator, từ bước 4</span></span></li>'; }).join('') +
+              form.invites.map(function (x, i) { return '<li class="list__item"><span data-icon="send"></span><span class="list__main" style="flex:1"><span class="list__title">' + esc(x.email) + '</span> <span class="list__meta">' + INVITE_ROLES[x.role] + '</span></span>' + rmBtn('invites', i, x.email) + '</li>'; }).join('') + '</ul>' +
+              '<p class="hint">Lời mời chỉ được gửi khi bấm Hoàn tất. Có thể mời thêm sau ở Thành viên.</p></div>';
+          default:
+            var ps = D.planSummary(), missing = missingReasons();
+            return '<div class="stack">' +
+              '<div class="grid grid--3"><div class="stat"><span class="stat__icon stat__icon--violet"><span data-icon="package"></span></span><span><span class="stat__label" style="display:block">Gói</span><span class="stat__value" style="display:block;font-size:16px">' + esc(D.plan.name) + '</span></span></div>' +
+              '<div class="stat"><span class="stat__icon stat__icon--green"><span data-icon="calendar-days"></span></span><span><span class="stat__label" style="display:block">Quota Event còn lại</span><span class="stat__value" style="display:block">' + ps.remaining + '/' + ps.quota + '</span></span></div>' +
+              '<div class="stat"><span class="stat__icon stat__icon--yellow"><span data-icon="clock"></span></span><span><span class="stat__label" style="display:block">Hết hạn</span><span class="stat__value" style="display:block;font-size:16px">' + D.fmtDate(D.plan.expiresAt) + '</span><span class="stat__sub" style="display:block">còn ' + ps.expiresInDays + ' ngày</span></span></div></div>' +
+              '<p class="hint" style="margin:0">Workspace mới dùng chung quota Event của gói. Mỗi Event được cấp dùng 1 quota; khai trương workspace không trừ quota.</p>' +
+              '<section class="card card--box"><h2 class="card__title" style="margin-bottom:10px">Tóm tắt</h2><dl class="dl">' +
+              '<dt>Trường</dt><dd>' + esc(form.orgName || '—') + (form.shortName ? ' (' + esc(form.shortName) + ')' : '') + '</dd>' +
+              '<dt>Workspace</dt><dd>' + esc(form.wsName || '—') + '</dd><dt>Org Owner</dt><dd>' + esc(form.ownerEmail || '—') + '</dd>' +
+              '<dt>Năm học</dt><dd>' + esc(form.year) + ' · ' + D.fmtRange(form.yearStart, form.yearEnd) + '</dd><dt>Tiền tệ</dt><dd>' + form.currency + '</dd>' +
+              '<dt>Đơn vị</dt><dd>' + (form.units.length ? form.units.map(function (u) { return esc(u.name); }).join(', ') : 'Bỏ qua, thêm sau') + '</dd>' +
+              '<dt>Người điều phối</dt><dd>' + (form.coordinators.length ? form.coordinators.map(esc).join(', ') : 'Chưa có') + '</dd>' +
+              '<dt>Quỹ ban đầu</dt><dd>' + (form.currency === 'VND' ? D.fmtMoney(parseNum(form.fund) || 0) : fmtNum(parseNum(form.fund) || 0) + ' $') + '</dd>' +
+              '<dt>Lời mời</dt><dd>' + inviteCount() + ' người</dd></dl></section>' +
+              (missing.length ? '<div class="alert alert--warning" role="status"><span data-icon="alert-triangle"></span><div><p class="alert__title">Chưa hoàn tất được</p><ul style="margin:4px 0 0;padding-left:18px">' + missing.map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('') + '</ul></div></div>' : '') +
+              '<div class="demo-sim"><span class="demo-sim__label"><span data-icon="info" data-icon-class="icon--sm"></span>Mô phỏng</span><label class="choice"><input type="checkbox" id="sim-slow"' + (slow ? ' checked' : '') + '>Mạng chậm, thử bấm Hoàn tất hai lần</label></div></div>';
+        }
+      }
+      function inviteCount() { return 1 + form.coordinators.filter(function (e) { return !form.invites.some(function (x) { return x.email === e; }); }).length + form.invites.length; }
+      function missingReasons() {
+        var out = [];
+        if (!form.wsName.trim()) out.push('Thiếu tên workspace (bước 1).');
+        if (!EMAIL.test(form.ownerEmail.trim())) out.push('Thiếu Org Owner (bước 1).');
+        if (!/^\d{4}\s*[–-]\s*\d{4}$/.test(form.year.trim())) out.push('Thiếu năm học (bước 2).');
+        if (!form.currency) out.push('Thiếu tiền tệ (bước 2).');
+        return out;
+      }
+
+      // Read inputs of the current step into form; return true when valid.
+      function collect(validate) {
+        var ok = true, v = function (id) { var n = $('#' + id); return n ? n.value.trim() : ''; };
+        function check(id, msg) { if (validate) setErr(id, msg); if (msg) ok = false; }
+        if (step === 0) {
+          form.orgName = v('orgName'); form.shortName = v('shortName'); form.wsName = v('wsName'); form.ownerEmail = v('ownerEmail');
+          check('orgName', form.orgName ? '' : 'Nhập tên trường.');
+          check('wsName', form.wsName ? '' : 'Nhập tên workspace.');
+          check('ownerEmail', !form.ownerEmail ? 'Nhập email Org Owner.' : EMAIL.test(form.ownerEmail) ? '' : 'Email chưa đúng định dạng.');
+        } else if (step === 1) {
+          form.year = v('year'); form.currency = v('currency'); form.yearStart = v('yearStart'); form.yearEnd = v('yearEnd');
+          check('year', /^\d{4}\s*[–-]\s*\d{4}$/.test(form.year) ? '' : 'Nhập năm học dạng 2027–2028.');
+          check('yearStart', form.yearStart ? '' : 'Chọn ngày bắt đầu.');
+          check('yearEnd', !form.yearEnd ? 'Chọn ngày kết thúc.' : form.yearEnd <= form.yearStart ? 'Ngày kết thúc phải sau ngày bắt đầu.' : '');
+        } else if (step === 2) {
+          form.skipUnits = !!($('#skipUnits') && $('#skipUnits').checked);
+          check('skipUnits', form.units.length || form.skipUnits ? '' : 'Thêm ít nhất một đơn vị hoặc chọn Bỏ qua.');
+        } else if (step === 4) {
+          form.fund = v('fund'); var n = parseNum(form.fund);
+          check('fund', n === null ? 'Nhập 0 nếu chưa có quỹ.' : '');
+          if (n !== null) form.fund = fmtNum(n);
+        }
+        return ok;
+      }
+
+      function render() {
+        var w = $('#wizard');
+        if (created) {
+          $('#wz-sub').textContent = 'Đã hoàn tất. Workspace mới đã được tạo một lần duy nhất.';
+          w.innerHTML = '<div class="card"><div class="state-block" style="border:0;background:none"><div class="state-block__icon"><span data-icon="circle-check"></span></div>' +
+            '<p class="state-block__title">Đã khai trương workspace ' + esc(created.name) + '</p>' +
+            '<p class="state-block__text">' + esc(created.org) + ' · năm học ' + esc(created.year) + ' · ' + created.units + ' đơn vị · quỹ ban đầu ' + esc(created.fund) + ' · đã gửi ' + created.invites + ' lời mời. Workspace đang Active.</p>' +
+            '<a class="btn" href="s01-overview.html"><span data-icon="home"></span>Mở Tổng quan</a></div></div>' +
+            '<p class="hint" style="text-align:center">Mỗi lần khai trương chỉ tạo một workspace. Bấm Hoàn tất thêm lần nữa không tạo workspace thứ hai.</p>';
+          return;
+        }
+        w.innerHTML = '<div class="card"><ol class="stepper" aria-label="Các bước">' + STEPS.map(function (s, i) {
+            var cls = i < step ? ' is-done' : i === step ? ' is-current' : '', dot = '<span class="stepper__dot">' + (i < step ? UI.icon('check', 'icon--sm') : i + 1) + '</span>';
+            return '<li class="stepper__step' + cls + '"' + (i === step ? ' aria-current="step"' : '') + '>' + (i <= maxStep && i !== step ? '<button type="button" data-goto="' + i + '">' + dot + s[0] + '</button>' : dot + s[0]) + '</li>';
+          }).join('') + '</ol></div>' +
+          '<section class="card stack" aria-labelledby="step-h"><div><p class="text-xs muted" style="margin:0">Bước ' + (step + 1) + '/' + STEPS.length + '</p><h2 class="section-title" id="step-h" style="margin:2px 0 0">' + STEPS[step][1] + '</h2></div>' +
+          '<form class="form wz-body" novalidate onsubmit="return false">' + stepHtml() + '</form>' +
+          '<div class="wz-foot">' + (step ? '<button type="button" class="btn btn--outline" id="wz-back"><span data-icon="arrow-left"></span>Quay lại</button>' : '') +
+          '<span class="hint" style="margin:0">Chưa có gì được tạo cho tới khi bấm Hoàn tất.</span>' +
+          '<span class="ml-auto"></span>' + (step < STEPS.length - 1 ? '<button type="button" class="btn" id="wz-next">Tiếp tục<span data-icon="arrow-right"></span></button>' : '<button type="button" class="btn" id="wz-finish"><span data-icon="check"></span>Hoàn tất</button>') + '</div></section>';
+        var fin = $('#wz-finish');
+        if (fin) { var m = missingReasons(); UI.setDisabled(fin, m.length ? m[0] : null); if (creating) UI.setLoading(fin, true); }
+      }
+      function rerender() { render(); UI.refresh($('#wizard')); }
+      function go(i) { collect(false); step = i; maxStep = Math.max(maxStep, i); rerender(); var h = $('#step-h'); if (h) { h.tabIndex = -1; h.focus(); } }
+
+      UI.render(function (ctx) {
+        if (!form.ownerEmail && ctx.role === 'orgowner') form.ownerEmail = ctx.user.email;
+        rerender();
+      });
+
+      function finish(btn) {
+        if (created) { UI.toast('Workspace đã được tạo. Không tạo workspace thứ hai.', 'info'); return; }
+        if (creating) { UI.toast('Đang tạo workspace, lần bấm này không gửi thêm yêu cầu.', 'info'); return; }
+        if (missingReasons().length) return;
+        creating = true; UI.setLoading(btn, true);
+        setTimeout(function () {
+          creating = false;
+          created = { name: form.wsName, org: form.orgName, year: form.year, units: form.units.length, invites: inviteCount(),
+            fund: form.currency === 'VND' ? D.fmtMoney(parseNum(form.fund) || 0) : fmtNum(parseNum(form.fund) || 0) + ' $' };
+          rerender();
+          UI.toast('Đã tạo workspace ' + form.wsName + '.', 'success');
+        }, slow ? 3000 : 900);
+      }
+
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest('#wz-next, #wz-back, #wz-finish, [data-goto], #add-unit, #add-coord, #add-inv, [data-rm]');
+        if (!t) return;
+        if (t.id === 'wz-finish') { finish(t); return; }
+        if (t.disabled) return;
+        if (t.id === 'wz-next') { if (collect(true)) go(step + 1); else { var bad = $('#wizard [aria-invalid="true"]'); if (bad) bad.focus(); } }
+        else if (t.id === 'wz-back') go(step - 1);
+        else if (t.dataset.goto) go(+t.dataset.goto);
+        else if (t.id === 'add-unit') {
+          var name = $('#unitName').value.trim();
+          var err = !name ? 'Nhập tên đơn vị.' : form.units.some(function (u) { return UI.norm(u.name) === UI.norm(name); }) ? 'Tên đơn vị đã có.' : '';
+          setErr('unitName', err); if (err) return;
+          form.units.push({ name: name, type: $('#unitType').value }); form.skipUnits = false; rerender(); $('#unitName').focus();
+        } else if (t.id === 'add-coord') {
+          var em = $('#coordEmail').value.trim().toLowerCase();
+          var er = !EMAIL.test(em) ? 'Email chưa đúng định dạng.' : form.coordinators.indexOf(em) !== -1 ? 'Email đã có trong danh sách.' : '';
+          setErr('coordEmail', er); if (er) return;
+          form.coordinators.push(em); rerender(); $('#coordEmail').focus();
+        } else if (t.id === 'add-inv') {
+          var ie = $('#invEmail').value.trim().toLowerCase();
+          var all = [form.ownerEmail.toLowerCase()].concat(form.coordinators, form.invites.map(function (x) { return x.email; }));
+          var ir = !EMAIL.test(ie) ? 'Email chưa đúng định dạng.' : all.indexOf(ie) !== -1 ? 'Người này đã có trong danh sách mời.' : '';
+          setErr('invEmail', ir); if (ir) return;
+          form.invites.push({ email: ie, role: $('#invRole').value }); rerender(); $('#invEmail').focus();
+        } else if (t.dataset.rm) { form[t.dataset.rm].splice(+t.dataset.i, 1); rerender(); }
+      });
+      document.addEventListener('change', function (e) { if (e.target.id === 'sim-slow') slow = e.target.checked; if (e.target.id === 'skipUnits') setErr('skipUnits', ''); });
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('#wizard input')) return;
+        e.preventDefault();
+        var add = { unitName: 'add-unit', coordEmail: 'add-coord', invEmail: 'add-inv' }[e.target.id];
+        var b = $('#' + (add || 'wz-next')); if (b) b.click();
+      });
+    })();
+  </script>
+</body>
+</html>

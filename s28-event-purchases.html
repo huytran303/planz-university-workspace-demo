@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đề nghị mua trong Event · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    tr.is-focus > td { background: var(--color-light-yellow-app); }
+  </style>
+</head>
+<body data-screen="s28e" data-event="ev-01">
+
+  <div class="page" data-state-root data-skeleton="table">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="shopping-cart"></span>
+        <div>
+          <h2 class="page-title">Đề nghị mua</h2>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+      <div class="page-header__actions">
+        <a class="btn btn--outline" href="s28-purchases.html"><span data-icon="list-checks"></span>Mọi đề nghị</a>
+        <button type="button" class="btn" id="btn-create"><span data-icon="plus"></span>Tạo đề nghị</button>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack">
+      <div class="alert alert--info" role="status"><span data-icon="info"></span><div><p class="alert__title">Duyệt đề nghị không tạo expense và không trừ Available</p><p id="rule-text"></p></div></div>
+      <p class="hint" id="create-hint" hidden></p>
+      <div class="grid grid--3" id="stats"></div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr>
+            <th scope="col" class="col-title">Hạng mục</th><th scope="col">Nhà cung cấp</th><th scope="col" class="col-num">Số tiền ước tính</th><th scope="col">Báo giá</th>
+            <th scope="col">Trạng thái</th><th scope="col">Expense liên kết</th><th scope="col" style="width:160px">Thao tác</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p class="text-xs muted">Luồng: Nháp → Đã gửi → Đã duyệt, Từ chối hoặc Đã hủy. Một đề nghị liên kết tối đa một expense đã ghi; void expense thì đề nghị quay về Đã duyệt, giữ nguyên file báo giá.</p>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="shopping-cart"></span></div>
+        <p class="state-block__title">Event chưa có đề nghị mua</p>
+        <p class="state-block__text">Lập đề nghị khi cần mua hoặc thuê hạng mục cho Event. Finance Officer duyệt; expense được ghi riêng khi có chứng từ.</p>
+        <button type="button" class="btn" id="btn-create-empty"><span data-icon="plus"></span>Tạo đề nghị</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="m-pr" role="dialog" aria-modal="true" aria-labelledby="m-pr-t" hidden>
+    <div class="modal modal--lg">
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-pr-t">Tạo đề nghị mua</h2><p class="modal__desc" id="m-pr-d"></p></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <form class="form" id="f-pr" novalidate>
+        <div class="form-grid">
+          <div class="field span-2" id="fld-item"><label class="label" for="pr-item">Hạng mục<span class="req" aria-hidden="true">*</span></label><input class="input" id="pr-item" placeholder="Ví dụ: Thuê máy phát điện dự phòng" aria-describedby="pr-item-e"><p class="error-text" id="pr-item-e" role="alert" hidden></p></div>
+          <div class="field" id="fld-qty"><label class="label" for="pr-qty">Số lượng<span class="req" aria-hidden="true">*</span></label><input class="input num" id="pr-qty" inputmode="numeric" aria-describedby="pr-qty-e"><p class="error-text" id="pr-qty-e" role="alert" hidden></p></div>
+          <div class="field" id="fld-unit"><label class="label" for="pr-unit">Đơn vị tính<span class="req" aria-hidden="true">*</span></label><input class="input" id="pr-unit" list="units" placeholder="Ví dụ: chiếc, gói, chuyến" aria-describedby="pr-unit-e"><datalist id="units"><option value="chiếc"><option value="gói"><option value="bộ"><option value="chuyến"><option value="suất"></datalist><p class="error-text" id="pr-unit-e" role="alert" hidden></p></div>
+          <div class="field" id="fld-vendor"><label class="label" for="pr-vendor">Nhà cung cấp</label><select class="select" id="pr-vendor" aria-describedby="pr-vendor-h pr-vendor-e"></select><p class="hint" id="pr-vendor-h">Không bắt buộc. Nhà cung cấp đã ngừng không chọn được.</p><p class="error-text" id="pr-vendor-e" role="alert" hidden></p></div>
+          <div class="field" id="fld-estimate"><label class="label" for="pr-estimate">Số tiền ước tính<span class="req" aria-hidden="true">*</span></label><div class="input-affix"><input class="input num" id="pr-estimate" inputmode="numeric" aria-describedby="pr-estimate-e"><span class="input-affix__suffix">₫</span></div><p class="error-text" id="pr-estimate-e" role="alert" hidden></p></div>
+          <div class="field span-2"><label class="label" for="pr-file">File báo giá</label><input class="input" id="pr-file" type="file" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.docx" aria-describedby="pr-file-h"><p class="hint" id="pr-file-h">Không bắt buộc. PDF, ảnh, Excel hoặc Word.</p></div>
+        </div>
+        <div class="modal__foot"><button type="button" class="btn btn--outline" data-close-modal>Hủy</button><button type="button" class="btn btn--outline" id="pr-draft">Lưu nháp</button><button type="submit" class="btn" id="pr-submit"><span data-icon="send"></span>Gửi duyệt</button></div>
+      </form>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$, $$ = UI.$$;
+      var CLOSED = ['closed_operational', 'closed_financial'];
+      var LOCK = '<span class="lock-text"><span data-icon="lock"></span>Không hiển thị</span>';
+      var APPROVER_ROLE = 'finance';   // workspace config: Finance Officer (default) or Coordinator
+      var autoEmpty = false, editing = null, focusId = UI.qs('focus');
+      D.auditActions['purchase.approve'] = 'Duyệt đề nghị mua';
+      D.auditActions['purchase.reject'] = 'Từ chối đề nghị mua';
+      D.auditActions['purchase.submit'] = 'Gửi đề nghị mua';
+
+      function pad(n) { return (n < 10 ? '0' : '') + n; }
+      function nowIso() { var d = new Date(); return D.TODAY + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+      function fmtNum(n) { return n === null || isNaN(n) ? '' : String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+      function parseNum(v) { var s = String(v).replace(/[^\d]/g, ''); return s === '' ? null : parseInt(s, 10); }
+      function vendorOf(p) { return p.vendorId ? D.byId(D.vendors, p.vendorId) : null; }
+      function member(ev, user) { return D.eventMember(ev.id, user.id); }
+      function canCreate(ev, user) { return !!member(ev, user) && CLOSED.indexOf(ev.phase) === -1; }
+      function canManage(p, ev, user) { var m = member(ev, user); return p.by === user.id || (m && m.role === 'owner'); }
+      function isApprover(role) { return role === APPROVER_ROLE; }
+      function moneyVisible(p, user) { return D.canSeeEventMoney(p.eventId) || p.by === user.id; }
+      function linkedRecorded(p) { var ex = p.expenseId && D.byId(D.expenses, p.expenseId); return ex && ex.status === 'recorded' ? ex : null; }
+
+      function expenseCell(p) {
+        var ex = p.expenseId && D.byId(D.expenses, p.expenseId);
+        if (!ex) return p.status === 'approved' ? '<span class="muted">Chưa liên kết</span>' + (D.can('expense.manage') ? '<div class="cell-sub"><a class="link" href="' + UI.eventHref('s14-event-budget.html') + '">Ghi expense ở tab Ngân sách</a></div>' : '') : '<span class="muted">—</span>';
+        return '<a class="link" href="' + UI.eventHref('s14-event-budget.html') + '">' + esc(ex.category) + '</a><div class="cell-sub">' + D.badge('expense', ex.status, 'badge--sm') + (D.canSeeEventMoney(p.eventId) ? ' ' + D.fmtMoney(ex.amount) : '') + '</div>';
+      }
+      // Row actions; data-blocked carries the reason a button is disabled.
+      function actions(p, ev, ctx) {
+        var out = [], hint = '', mng = canManage(p, ev, ctx.user);
+        if (p.status === 'draft' && mng) {
+          out.push('<button type="button" class="btn btn--sm btn--outline" data-edit="' + p.id + '"><span data-icon="pencil"></span>Sửa</button>');
+          out.push('<button type="button" class="btn btn--sm" data-submit="' + p.id + '"><span data-icon="send"></span>Gửi</button>');
+          out.push('<button type="button" class="btn btn--sm btn--ghost" data-cancel="' + p.id + '">Hủy</button>');
+        }
+        if (p.status === 'submitted' && isApprover(ctx.role)) {
+          out.push('<button type="button" class="btn btn--sm" data-approve="' + p.id + '"><span data-icon="check"></span>Duyệt</button>');
+          out.push('<button type="button" class="btn btn--sm btn--danger-outline" data-reject="' + p.id + '">Từ chối</button>');
+        }
+        if ((p.status === 'submitted' || p.status === 'approved') && mng) {
+          var ex = linkedRecorded(p), reason = ex ? 'Đề nghị đã liên kết expense đã ghi "' + ex.category + '". Void expense trước trên tab Ngân sách.' : '';
+          out.push('<button type="button" class="btn btn--sm btn--danger-outline" data-cancel="' + p.id + '"' + (reason ? ' data-blocked="' + esc(reason) + '"' : '') + '>Hủy đề nghị</button>');
+          if (reason) hint = '<p class="hint" style="margin-top:6px">Đã liên kết expense đã ghi. Void expense trước.</p>';
+        }
+        return out.length ? '<div class="row row--wrap" style="gap:6px">' + out.join('') + '</div>' + hint : '<span class="muted">—</span>';
+      }
+
+      function draw(ctx) {
+        var ev = ctx.event, fin = D.eventFinance(ev), money = D.canSeeEventMoney(ev.id);
+        var list = D.purchases.filter(function (p) { return p.eventId === ev.id; }).sort(function (a, b) { return b.at > a.at ? 1 : -1; });
+        var create = canCreate(ev, ctx.user);
+        $('#subtitle').textContent = list.length + ' đề nghị · người duyệt theo cấu hình workspace: Finance Officer';
+        $('#rule-text').textContent = 'Đề nghị đã duyệt chỉ là đồng ý mua. Finance Officer ghi expense riêng trên tab Ngân sách khi có chứng từ' + (money ? '; Available hiện tại ' + D.fmtMoney(fin.available) + ' chỉ giảm khi expense được ghi.' : '.');
+        ['#btn-create', '#btn-create-empty'].forEach(function (s) { $(s).hidden = !member(ev, ctx.user); UI.setDisabled($(s), member(ev, ctx.user) && !create ? 'Event đã đóng vận hành, không lập đề nghị mới.' : null); });
+        $('#create-hint').hidden = !(member(ev, ctx.user) && !create);
+        $('#create-hint').textContent = 'Event đã đóng vận hành, không lập đề nghị mới. Đề nghị cũ vẫn xem được.';
+
+        var pending = list.filter(function (p) { return p.status === 'submitted'; }).length;
+        var approvedOpen = list.filter(function (p) { return p.status === 'approved' && !p.expenseId; }).length;
+        $('#stats').innerHTML =
+          '<div class="stat"><span class="stat__icon stat__icon--yellow"><span data-icon="hourglass"></span></span><span><span class="stat__label" style="display:block">Đang chờ duyệt</span><span class="stat__value" style="display:block">' + pending + '</span><span class="stat__sub" style="display:block">' + (isApprover(ctx.role) && pending ? 'Bạn duyệt ở cột Thao tác' : 'Finance Officer duyệt') + '</span></span></div>' +
+          '<div class="stat"><span class="stat__icon stat__icon--green"><span data-icon="badge-check"></span></span><span><span class="stat__label" style="display:block">Đã duyệt, chưa có expense</span><span class="stat__value" style="display:block">' + approvedOpen + '</span><span class="stat__sub" style="display:block">Chờ chứng từ để ghi chi</span></span></div>' +
+          (money ? '<div class="stat"><span class="stat__icon stat__icon--blue"><span data-icon="wallet"></span></span><span><span class="stat__label" style="display:block">Available của Event</span><span class="stat__value stat__value--money" style="display:block">' + D.fmtMoney(fin.available) + '</span><span class="stat__sub" style="display:block">Không đổi khi duyệt đề nghị</span></span></div>'
+            : '<div class="stat"><span class="stat__icon"><span data-icon="lock"></span></span><span><span class="stat__label" style="display:block">Available của Event</span><span class="stat__value" style="display:block;font-size:14px">Không hiển thị</span><span class="stat__sub" style="display:block">Cần quyền Finance trong Event</span></span></div>');
+
+        $('#rows').innerHTML = list.map(function (p) {
+          var v = vendorOf(p);
+          return '<tr id="row-' + p.id + '" class="' + (p.status === 'rejected' || p.status === 'cancelled' ? 'is-muted' : '') + (p.id === focusId ? ' is-focus' : '') + '">' +
+            '<td><div class="cell-title">' + esc(p.item) + '</div><div class="cell-sub">' + p.qty.toLocaleString('vi-VN') + ' ' + esc(p.unit) + ' · lập bởi ' + esc(D.person(p.by).name) + (p.by === ctx.user.id ? ' (bạn)' : '') + ', ' + D.fmtDate(p.at) + '</div></td>' +
+            '<td>' + (v ? esc(v.name) + (v.status === 'inactive' ? '<div class="cell-sub">Đã ngừng</div>' : '') : '<span class="muted">Chưa chọn</span>') + '</td>' +
+            '<td class="num">' + (moneyVisible(p, ctx.user) ? D.fmtMoney(p.estimate) : LOCK) + '</td>' +
+            '<td class="text-sm">' + (p.quoteFile ? '<span class="row" style="gap:4px;align-items:flex-start;flex-wrap:nowrap"><span data-icon="file-text" data-icon-class="icon--sm"></span><span style="word-break:break-all">' + esc(p.quoteFile) + '</span></span>' : '<span class="muted">Không có</span>') + '</td>' +
+            '<td>' + D.badge('purchase', p.status) + (p.reason ? '<div class="cell-sub">Lý do: ' + esc(p.reason) + '</div>' : '') + (p.decidedBy ? '<div class="cell-sub">' + esc(D.person(p.decidedBy).name) + ' · ' + D.fmtDateTime(p.decidedAt) + '</div>' : '') + '</td>' +
+            '<td>' + expenseCell(p) + '</td>' +
+            '<td>' + actions(p, ev, ctx) + '</td></tr>';
+        }).join('') || '<tr class="table-empty"><td colspan="7">Event chưa có đề nghị mua.</td></tr>';
+        UI.refresh();
+        $$('[data-blocked]').forEach(function (b) { UI.setDisabled(b, b.dataset.blocked); });
+
+        if (!list.length && UI.getState() === 'data') { autoEmpty = true; UI.setState('empty'); }
+        else if (list.length && autoEmpty && UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+      }
+      UI.render(draw);
+      function redraw() { draw({ role: document.body.dataset.role, user: D.currentUser(), event: UI.event }); }
+      if (focusId && $('#row-' + focusId)) setTimeout(function () { $('#row-' + focusId).scrollIntoView({ block: 'center' }); }, 50);
+
+      // ---------------- Form ----------------
+      function setErr(key, msg) {
+        $('#fld-' + key).classList.toggle('has-error', !!msg);
+        $('#pr-' + key).setAttribute('aria-invalid', String(!!msg));
+        var e = $('#pr-' + key + '-e'); e.hidden = !msg; e.innerHTML = msg ? UI.icon('alert-triangle') + esc(msg) : '';
+      }
+      function openForm(p) {
+        var ev = UI.event;
+        if (!canCreate(ev, D.currentUser())) return;
+        editing = p || null;
+        $('#m-pr-t').textContent = p ? 'Sửa đề nghị nháp' : 'Tạo đề nghị mua';
+        $('#m-pr-d').textContent = ev.name + ' · ' + ev.code;
+        $('#pr-vendor').innerHTML = '<option value="">Chưa chọn</option>' + D.vendors.map(function (v) {
+          return '<option value="' + v.id + '"' + (v.status === 'inactive' ? ' disabled' : '') + '>' + esc(v.name + ' · ' + v.service) + (v.status === 'inactive' ? ' (đã ngừng)' : '') + '</option>';
+        }).join('');
+        $('#pr-item').value = p ? p.item : ''; $('#pr-qty').value = p ? p.qty : ''; $('#pr-unit').value = p ? p.unit : '';
+        $('#pr-vendor').value = p && p.vendorId ? p.vendorId : ''; $('#pr-estimate').value = p ? fmtNum(p.estimate) : ''; $('#pr-file').value = '';
+        $('#pr-file-h').textContent = p && p.quoteFile ? 'Đã đính kèm ' + p.quoteFile + '. Chọn file mới để thay.' : 'Không bắt buộc. PDF, ảnh, Excel hoặc Word.';
+        ['item', 'qty', 'unit', 'vendor', 'estimate'].forEach(function (k) { setErr(k, ''); });
+        UI.openModal('m-pr');
+      }
+      function saveForm(submit) {
+        var f = { item: $('#pr-item').value.trim(), qty: parseNum($('#pr-qty').value), unit: $('#pr-unit').value.trim(), vendorId: $('#pr-vendor').value || null, estimate: parseNum($('#pr-estimate').value) };
+        var v = f.vendorId && D.byId(D.vendors, f.vendorId);
+        var err = {
+          item: !f.item ? 'Nhập hạng mục cần mua.' : '',
+          qty: !f.qty || f.qty < 1 ? 'Nhập số lượng từ 1 trở lên.' : '',
+          unit: !f.unit ? 'Nhập đơn vị tính.' : '',
+          vendor: v && v.status === 'inactive' ? v.name + ' đã ngừng, chọn nhà cung cấp khác hoặc để trống.' : '',
+          estimate: f.estimate === null ? 'Nhập số tiền ước tính.' : ''
+        };
+        Object.keys(err).forEach(function (k) { setErr(k, err[k]); });
+        var bad = $('#m-pr [aria-invalid="true"]');
+        if (bad) { bad.focus(); return; }
+        var file = $('#pr-file').files[0];
+        var p = editing || { id: 'pr-n' + Date.now(), eventId: UI.event.id, by: D.currentUser().id, quoteFile: null };
+        Object.keys(f).forEach(function (k) { p[k] = f[k]; });
+        if (file) p.quoteFile = file.name;
+        p.at = nowIso(); p.status = submit ? 'submitted' : 'draft';
+        if (!editing) D.purchases.push(p);
+        if (submit) audit('purchase.submit', p, 'Gửi đề nghị mua "' + p.item + '"');
+        UI.closeModal('m-pr');
+        redraw();
+        UI.toast(submit ? 'Đã gửi đề nghị "' + p.item + '". Finance Officer sẽ duyệt.' : 'Đã lưu nháp "' + p.item + '".', 'success');
+      }
+
+      // ---------------- Actions ----------------
+      function audit(action, p, detail, reason) {
+        D.audit.unshift({ id: 'au-' + Date.now(), at: nowIso(), actorId: D.currentUser().id, action: action, target: p.eventId, version: null, detail: detail, reason: reason || undefined });
+      }
+      function act(kind, id) {
+        var p = D.byId(D.purchases, id), ev = UI.event, fin = D.eventFinance(ev), money = D.canSeeEventMoney(ev.id);
+        if (kind === 'edit') { openForm(p); return; }
+        if (kind === 'submit') {
+          var v = vendorOf(p);
+          if (v && v.status === 'inactive') { UI.toast(v.name + ' đã ngừng. Sửa đề nghị và chọn nhà cung cấp khác trước khi gửi.', 'error'); return; }
+          p.status = 'submitted'; p.at = nowIso(); audit('purchase.submit', p, 'Gửi đề nghị mua "' + p.item + '"');
+          redraw(); UI.toast('Đã gửi đề nghị "' + p.item + '". Finance Officer sẽ duyệt.', 'success'); return;
+        }
+        if (kind === 'approve') {
+          UI.confirm({ title: 'Duyệt đề nghị "' + esc(p.item) + '"?', body: 'Duyệt không tạo expense và không trừ Available' + (money ? ' (giữ nguyên ' + D.fmtMoney(fin.available) + ')' : '') + '. Khi có chứng từ, ghi expense ở tab Ngân sách và chọn đề nghị này để liên kết.', confirmText: 'Duyệt', icon: 'badge-check' }).then(function (r) {
+            if (!r.ok) return;
+            p.status = 'approved'; p.decidedBy = D.currentUser().id; p.decidedAt = nowIso();
+            audit('purchase.approve', p, 'Duyệt đề nghị mua "' + p.item + '"');
+            redraw(); UI.toast('Đã duyệt. Chưa có expense nào được tạo; Available không đổi.', 'success');
+          });
+          return;
+        }
+        if (kind === 'reject') {
+          UI.confirm({ title: 'Từ chối đề nghị "' + esc(p.item) + '"?', body: 'Người lập thấy lý do của bạn.', danger: true, requireReason: true, reasonLabel: 'Lý do từ chối', reasonPlaceholder: 'Ví dụ: Đã có sẵn trong kho của trường', confirmText: 'Từ chối' }).then(function (r) {
+            if (!r.ok) return;
+            p.status = 'rejected'; p.reason = r.reason; p.decidedBy = D.currentUser().id; p.decidedAt = nowIso();
+            audit('purchase.reject', p, 'Từ chối đề nghị mua "' + p.item + '"', r.reason);
+            redraw(); UI.toast('Đã từ chối đề nghị.', 'info');
+          });
+          return;
+        }
+        if (kind === 'cancel') {
+          var ex = linkedRecorded(p);
+          if (ex) { UI.toast('Không hủy được: đề nghị đã liên kết expense đã ghi. Void expense trước.', 'error'); return; }
+          UI.confirm({ title: 'Hủy đề nghị "' + esc(p.item) + '"?', body: 'Đề nghị chuyển sang Đã hủy và không gửi lại được. File báo giá vẫn được giữ.', danger: true, confirmText: 'Hủy đề nghị', cancelText: 'Giữ đề nghị' }).then(function (r) {
+            if (!r.ok) return;
+            p.status = 'cancelled';
+            redraw(); UI.toast('Đã hủy đề nghị.', 'info');
+          });
+        }
+      }
+
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-edit], [data-submit], [data-approve], [data-reject], [data-cancel], #btn-create, #btn-create-empty, #pr-draft');
+        if (!t) return;
+        if (t.id === 'pr-draft') { saveForm(false); return; }
+        if (t.id === 'btn-create' || t.id === 'btn-create-empty') { if (UI.getState() === 'empty') UI.setState('data'); openForm(null); return; }
+        var kind = ['edit', 'submit', 'approve', 'reject', 'cancel'].filter(function (k) { return t.dataset[k]; })[0];
+        act(kind, t.dataset[kind]);
+      });
+      $('#f-pr').addEventListener('submit', function (e) { e.preventDefault(); saveForm(true); });
+      document.addEventListener('focusout', function (e) { if (e.target.id === 'pr-estimate') e.target.value = fmtNum(parseNum(e.target.value)); });
+    })();
+  </script>
+</body>
+</html>

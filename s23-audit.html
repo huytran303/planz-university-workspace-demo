@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Audit · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .date-range { display: inline-flex; align-items: center; gap: 6px; }
+    .date-range .input { height: 36px; width: 150px; border-radius: 999px; padding: 0 12px; font-size: 13px; }
+    #rows td { vertical-align: top; }
+  </style>
+</head>
+<body data-screen="s23">
+
+  <div class="page" data-state-root data-skeleton="table">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="history"></span>
+        <div>
+          <h1 class="page-title">Audit</h1>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack" id="scope">
+      <div id="scope-note"></div>
+      <div class="toolbar">
+        <div class="toolbar__filters">
+          <div class="date-range" role="group" aria-label="Khoảng thời gian"><span class="text-sm muted">Thời gian</span>
+            <label class="sr-only" for="f-from">Từ ngày</label><input class="input" type="date" id="f-from">
+            <span class="muted" aria-hidden="true">–</span>
+            <label class="sr-only" for="f-to">Đến ngày</label><input class="input" type="date" id="f-to">
+          </div>
+          <label class="sr-only" for="f-actor">Actor</label>
+          <select class="pill" id="f-actor" data-filter="actor"></select>
+          <label class="sr-only" for="f-action">Loại hành động</label>
+          <select class="pill" id="f-action" data-filter="action"></select>
+        </div>
+      </div>
+      <p class="error-text" id="f-range-e" role="alert" hidden><span data-icon="alert-triangle"></span>Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.</p>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th scope="col">Thời điểm</th><th scope="col">Actor</th><th scope="col" class="col-title">Hành động</th><th scope="col">Đối tượng</th><th scope="col">Version</th><th scope="col">Lý do</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="table-foot">
+        <p class="text-xs muted">Audit chỉ thêm dòng mới. Không sửa, không xóa, không xuất file trên màn này.</p>
+        <div data-pagination></div>
+      </div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="history"></span></div>
+        <p class="state-block__title">Chưa có dòng audit nào</p>
+        <p class="state-block__text">Khi có người gửi yêu cầu, duyệt, cấp Event, đổi hạn mức, ghi expense, publish landing hay thu hồi quyền, mỗi thao tác được ghi một dòng ở đây.</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+      var MONEY_RE = /−?\d{1,3}(?:\.\d{3})+ ₫/g;
+      var LOCK = '<span class="lock-text"><span data-icon="lock"></span>Không hiển thị</span>';
+      // Labels for actions written by other screens of this demo that are not in DEMO.auditActions.
+      var EXTRA_ACTIONS = { 'fund.lock_year': 'Khóa năm quỹ', 'member.role_change': 'Đổi vai trò', 'workspace.status': 'Đổi trạng thái workspace', 'settings.update': 'Sửa thiết lập', 'settings.self_approval': 'Đổi policy tự duyệt' };
+      var table = null, autoEmpty = false;
+      // Date range is a hidden bindTable filter key: rows outside the range carry data-f-range="out".
+      var rangeKey = UI.el('<input type="checkbox" data-filter="range" value="in" checked hidden>');
+      $('#scope').appendChild(rangeKey);
+
+      function actionLabel(a) { return D.auditActions[a] || EXTRA_ACTIONS[a] || a; }
+      function roleLabel(pid) { var p = D.person(pid), r = p && D.byId(D.roles, p.wsRoles[0]); return r ? r.label : ''; }
+
+      // Row visibility per role (S23 "Ai").
+      function visibleRows(role) {
+        return D.audit.filter(function (a) {
+          if (role === 'orgowner' || role === 'admin') return true;
+          if (role === 'finance') return !!a.money;
+          if (role === 'coordinator') return /^(rq|ev)-/.test(a.target);
+          return false;
+        });
+      }
+      function hideAmounts(role) { return !D.can('money.view', role); }
+      function mask(text, role) { return hideAmounts(role) ? esc(text).replace(MONEY_RE, LOCK) : esc(text); }
+
+      function target(a) {
+        var id = a.target, rq, ev, u, p;
+        if ((rq = D.request(id))) return '<a class="link" href="s09-request-detail.html?id=' + rq.id + '">' + rq.code + '</a><div class="cell-sub">' + esc(rq.name) + '</div>';
+        if ((ev = D.event(id))) return '<a class="link" href="s11-event-overview.html?event=' + ev.id + '">' + ev.code + '</a><div class="cell-sub">' + esc(ev.name) + '</div>';
+        if ((u = D.unit(id))) return '<a class="link" href="s06-unit-detail.html?id=' + u.id + '">' + esc(u.name) + '</a><div class="cell-sub">Đơn vị</div>';
+        if (id === D.fund.id) return '<a class="link" href="s20-fund.html">Quỹ ' + esc(D.fund.academicYear) + '</a><div class="cell-sub">Quỹ workspace</div>';
+        if (id === D.workspace.id) return esc(D.workspace.name) + '<div class="cell-sub">Workspace</div>';
+        if ((p = D.person(id))) return esc(p.name) + '<div class="cell-sub">Thành viên</div>';
+        return '<span class="muted">Thành viên đã thu hồi</span>';
+      }
+
+      UI.render(function (ctx) {
+        var rows = visibleRows(ctx.role).slice().sort(function (a, b) { return a.at > b.at ? -1 : 1; });
+        $('#subtitle').textContent = D.workspace.name + (D.can('audit.view', ctx.role) ? ' · ' + rows.length + ' dòng bạn được xem, mới nhất trước' : ' · Nhật ký thao tác');
+        $('#scope-note').innerHTML = ctx.role === 'finance'
+          ? '<div class="alert alert--info"><span data-icon="info"></span><span>Finance Officer xem các dòng liên quan tới tiền: cấp Event, đổi hạn mức, điều chỉnh quỹ, expense.</span></div>'
+          : ctx.role === 'coordinator'
+            ? '<div class="alert alert--info"><span data-icon="info"></span><span>Coordinator xem các dòng của yêu cầu và Event. Số tiền không hiển thị vì vai trò này không có quyền Finance.</span></div>'
+            : '';
+
+        var actors = rows.map(function (a) { return a.actorId; }).filter(function (v, i, arr) { return arr.indexOf(v) === i; });
+        var actions = rows.map(function (a) { return a.action; }).filter(function (v, i, arr) { return arr.indexOf(v) === i; });
+        $('#f-actor').innerHTML = '<option value="">Mọi actor</option>' + actors.map(function (id) { return '<option value="' + id + '">' + esc(D.person(id).name) + '</option>'; }).join('');
+        $('#f-action').innerHTML = '<option value="">Mọi loại hành động</option>' + actions.map(function (k) { return '<option value="' + k + '">' + esc(actionLabel(k)) + '</option>'; }).join('');
+
+        $('#rows').innerHTML = rows.map(function (a) {
+          return '<tr data-row data-f-actor="' + a.actorId + '" data-f-action="' + a.action + '" data-date="' + a.at.slice(0, 10) + '">' +
+            '<td class="nowrap">' + D.fmtDateTime(a.at) + '</td>' +
+            '<td><div class="row" style="gap:8px;flex-wrap:nowrap">' + D.avatar(a.actorId, 'sm') + '<div><div class="cell-title nowrap">' + esc(D.person(a.actorId).name) + '</div><div class="cell-sub">' + roleLabel(a.actorId) + '</div></div></div></td>' +
+            '<td><div class="cell-title">' + esc(actionLabel(a.action)) + '</div><div class="cell-sub">' + mask(a.detail, ctx.role) + '</div></td>' +
+            '<td>' + target(a) + '</td>' +
+            '<td class="nowrap">' + (a.version ? 'v' + a.version : '<span class="muted">—</span>') + '</td>' +
+            '<td class="text-sm">' + (a.reason ? mask(a.reason, ctx.role) : '<span class="muted">—</span>') + '</td></tr>';
+        }).join('');
+        if (!table) table = UI.bindTable('#scope', { pageSize: 10, emptyText: 'Không có dòng audit nào bạn được xem.' });
+        resetRange();
+
+        if (!rows.length && UI.getState() === 'data') { autoEmpty = true; UI.setState('empty'); }
+        else if (rows.length && autoEmpty && UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+      });
+
+      function resetRange() { $('#f-from').value = ''; $('#f-to').value = ''; UI.$$('select[data-filter]', $('#scope')).forEach(function (s) { s.selectedIndex = 0; }); rangeKey.checked = true; applyRange(); table.setPage(1); }
+      function applyRange() {
+        var from = $('#f-from').value, to = $('#f-to').value, bad = from && to && from > to;
+        $('#f-range-e').hidden = !bad;
+        [$('#f-from'), $('#f-to')].forEach(function (i) { i.setAttribute('aria-invalid', String(!!bad)); });
+        UI.$$('#rows tr[data-row]').forEach(function (tr) {
+          var d = tr.dataset.date, inRange = bad || ((!from || d >= from) && (!to || d <= to));
+          tr.setAttribute('data-f-range', inRange ? 'in' : 'out');
+        });
+      }
+      ['#f-from', '#f-to'].forEach(function (id) { $(id).addEventListener('change', function () { applyRange(); if (table) table.setPage(1); }); });
+      $('#scope').addEventListener('click', function (e) {
+        if (e.target.closest('[data-reset-filters]')) resetRange();
+      });
+    })();
+  </script>
+</body>
+</html>

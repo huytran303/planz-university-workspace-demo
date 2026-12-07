@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kit giao diện · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    /* kit-only layout */
+    .kit-section { display: flex; flex-direction: column; gap: 12px; scroll-margin-top: 96px; }
+    .kit-demo { padding: 20px; border: 1px dashed var(--color-stroke3-app); border-radius: var(--radius-xl); background: var(--color-page-app); display: flex; flex-direction: column; gap: 14px; }
+    .kit-demo--white { background: #fff; }
+    details.kit-code summary { cursor: pointer; font-size: 12px; color: var(--color-icon2-app); font-weight: 500; }
+    details.kit-code pre { margin: 8px 0 0; padding: 12px; background: var(--color-ink-app); color: #e6e6e6; border-radius: var(--radius-md); font-size: 12px; line-height: 1.5; overflow: auto; max-height: 320px; white-space: pre-wrap; }
+    .kit-toc { display: flex; flex-wrap: wrap; gap: 6px; }
+  </style>
+</head>
+<body>
+
+  <div class="page">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="layout-template"></span>
+        <div>
+          <h1 class="page-title">Kit giao diện</h1>
+          <p class="page-subtitle">Mọi component của demo, theo token V3 của app. Mở "Markup" để sao chép đúng HTML. Màu chỉ lấy từ biến CSS trong assets/app.css.</p>
+        </div>
+      </div>
+    </div>
+    <nav class="kit-toc" aria-label="Mục lục kit" id="toc"></nav>
+  </div>
+
+  <div class="page" id="kit"></div>
+
+  <!-- ============ Examples: each <template data-kit="Title"> is rendered + shown as copyable markup ============ -->
+  <template data-kit="Nút bấm" data-note="Pill, phẳng. Chính: nền xanh, chữ tối. Nút bị khóa luôn nói lý do: tooltip trên wrapper + dòng hint.">
+<div class="row row--wrap">
+  <button type="button" class="btn"><span data-icon="plus"></span>Tạo yêu cầu</button>
+  <button type="button" class="btn btn--secondary">Phụ</button>
+  <button type="button" class="btn btn--outline">Viền</button>
+  <button type="button" class="btn btn--ghost">Ghost</button>
+  <button type="button" class="btn btn--peach">Nhấn mạnh</button>
+  <button type="button" class="btn btn--danger">Xóa</button>
+  <button type="button" class="btn btn--danger-outline">Từ chối</button>
+</div>
+<div class="row row--wrap">
+  <button type="button" class="btn btn--lg">Lớn 44</button>
+  <button type="button" class="btn">Mặc định 40</button>
+  <button type="button" class="btn btn--sm">Nhỏ 32</button>
+  <button type="button" class="btn btn--outline btn--icon" aria-label="Thêm"><span data-icon="more"></span></button>
+  <button type="button" class="btn is-loading" aria-busy="true">Đang lưu</button>
+</div>
+<div class="stack stack--sm">
+  <span class="disabled-wrap" tabindex="0" data-tooltip="Hạn mức vượt phần quỹ còn phân bổ được (322.500.000 ₫)."><button type="button" class="btn" disabled>Cấp Event</button></span>
+  <p class="hint">Hạn mức vượt phần quỹ còn phân bổ được (322.500.000 ₫).</p>
+</div>
+  </template>
+
+  <template data-kit="Trạng thái (badge)" data-note="Mỗi trạng thái có nhãn chữ + chấm màu, không dùng màu làm tín hiệu duy nhất. Luôn render bằng DEMO.badge(kind, key) để dùng chung nhãn.">
+<div class="stack" id="kit-badges"></div>
+<div class="row row--wrap">
+  <span class="chip">Cổng Điều phối</span>
+  <span class="code">YC-2026-031</span>
+  <span class="tag-p">P1</span><span class="tag-p tag-p--P2">P2</span>
+  <span class="lock-text"><span data-icon="lock"></span>Không hiển thị</span>
+  <span class="badge badge--info badge--sm">Nhỏ</span>
+</div>
+  </template>
+
+  <template data-kit="Thẻ số liệu và card" data-note="Thẻ số liệu bấm được mở màn chi tiết. Thẻ tiền chỉ render khi DEMO.can('money.view').">
+<div class="grid grid--4">
+  <a class="stat" href="s04-approvals.html"><span class="stat__icon"><span data-icon="badge-check"></span></span><span><span class="stat__label" style="display:block">Yêu cầu chờ điều phối</span><span class="stat__value" style="display:block">3</span><span class="stat__sub" style="display:block">Cổng Điều phối đang mở</span></span></a>
+  <div class="stat"><span class="stat__icon stat__icon--green"><span data-icon="wallet"></span></span><span><span class="stat__label" style="display:block">Quỹ còn phân bổ được</span><span class="stat__value stat__value--money" style="display:block">322.500.000 ₫</span></span></div>
+  <div class="stat"><span class="stat__icon stat__icon--yellow"><span data-icon="list-checks"></span></span><span><span class="stat__label" style="display:block">Task đến hạn</span><span class="stat__value" style="display:block">5</span></span></div>
+  <div class="stat"><span class="stat__icon stat__icon--violet"><span data-icon="package"></span></span><span><span class="stat__label" style="display:block">Quota còn lại</span><span class="stat__value" style="display:block">22/30</span></span></div>
+</div>
+<div class="grid grid--3">
+  <section class="card"><div class="card__head"><h3 class="card__title"><span data-icon="file-text"></span>Card mặc định</h3><a class="link text-sm" href="#">Xem tất cả</a></div><p class="text-sm">Nền trắng, viền stroke1, bóng soft.</p></section>
+  <section class="card card--flat"><h3 class="card__title">Card phẳng</h3><p class="text-sm">Dùng bên trong .page.</p></section>
+  <section class="card card--box"><h3 class="card__title">Card nền box</h3><p class="text-sm">Khối phụ, ghi chú.</p></section>
+</div>
+  </template>
+
+  <template data-kit="Đầu trang (page header)" data-note="Trong .page. Breadcrumb tùy chọn. Nút trong .page-header__actions tự ẩn khi màn ở trạng thái Đang tải, Không đủ quyền, Lỗi.">
+<div class="page-header">
+  <div class="page-header__main">
+    <span class="page-header__icon" data-icon="building"></span>
+    <div>
+      <nav class="breadcrumb" aria-label="Đường dẫn"><a href="s05-units.html">Đơn vị</a><span data-icon="chevron-right"></span><span>CLB Bóng rổ</span></nav>
+      <h1 class="page-title">CLB Bóng rổ</h1>
+      <p class="page-subtitle">Câu lạc bộ · 2 yêu cầu đang mở</p>
+    </div>
+  </div>
+  <div class="page-header__actions">
+    <button type="button" class="btn btn--outline" data-roles="admin">Sửa thông tin</button>
+    <a class="btn" href="s08-request-form.html"><span data-icon="plus"></span>Tạo yêu cầu</a>
+  </div>
+</div>
+  </template>
+
+  <template data-kit="Bộ lọc, tìm kiếm, bảng, phân trang" data-note="UI.bindTable(scope, {pageSize}) lọc theo data-f-*, tìm theo data-search, phân trang và hiện dòng trống. Dòng bấm được: tr[data-href] + tabindex=0.">
+<div class="stack" id="kit-table">
+  <div class="toolbar">
+    <div class="toolbar__filters" data-filter="status" role="group" aria-label="Trạng thái">
+      <button type="button" class="pill is-active" data-value="planning,ready,live" data-default aria-pressed="true">Đang chạy</button>
+      <button type="button" class="pill" data-value="post_event,closed_operational" aria-pressed="false">Đang đóng</button>
+      <button type="button" class="pill" data-value="" aria-pressed="false">Tất cả</button>
+    </div>
+    <div class="toolbar__filters">
+      <select class="pill" data-filter="unit" aria-label="Đơn vị"><option value="">Mọi đơn vị</option><option value="u01">Khoa Công nghệ thông tin</option><option value="u03">Đoàn trường</option></select>
+      <label class="pill-check"><input type="checkbox" data-filter="mine" value="1">Của tôi</label>
+      <label class="search"><span class="sr-only">Tìm</span><span data-icon="search"></span><input type="search" data-search placeholder="Tìm theo tên"></label>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col" class="col-title">Event</th><th scope="col">Đơn vị</th><th scope="col">Giai đoạn</th><th scope="col" class="col-num">Hạn mức</th></tr></thead>
+      <tbody>
+        <tr data-row tabindex="0" class="is-clickable" data-href="s11-event-overview.html?event=ev-02" data-f-status="live" data-f-unit="u01" data-f-mine="1"><td><div class="cell-title">Ngày hội việc làm CNTT 2026</div><div class="cell-sub">EV-2026-009</div></td><td>Khoa Công nghệ thông tin</td><td><span class="badge badge--live">Đang diễn ra</span></td><td class="num">120.000.000 ₫</td></tr>
+        <tr data-row tabindex="0" class="is-clickable" data-href="s11-event-overview.html?event=ev-04" data-f-status="post_event" data-f-unit="u03" data-f-mine=""><td><div class="cell-title">Chiến dịch Mùa đông ấm</div><div class="cell-sub">EV-2026-008</div></td><td>Đoàn trường</td><td><span class="badge badge--pending">Sau sự kiện</span></td><td class="num">60.000.000 ₫</td></tr>
+        <tr data-row tabindex="0" class="is-clickable" data-href="s11-event-overview.html?event=ev-08" data-f-status="planning" data-f-unit="u01" data-f-mine="1"><td><div class="cell-title">Cuộc thi Lập trình Thiên Hà Code</div><div class="cell-sub">EV-2026-013</div></td><td>Khoa Công nghệ thông tin</td><td><span class="badge badge--info">Lập kế hoạch</span></td><td class="num"><span class="lock-text"><span data-icon="lock"></span>Không hiển thị</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="table-foot"><span class="text-xs muted">Ghi chú chân bảng</span><div data-pagination></div></div>
+</div>
+  </template>
+
+  <template data-kit="Tab" data-note="Tab trang: [data-tabs] + role=tab + aria-controls, panel bị ẩn bằng hidden. Phím mũi tên đổi tab. Tab Event do shell tự vẽ từ data-screen.">
+<div class="tabs" role="tablist" data-tabs aria-label="Phê duyệt">
+  <button type="button" class="tab is-active" role="tab" aria-selected="true" aria-controls="kt-1">Chờ tôi<span class="tab__count">3</span></button>
+  <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="kt-2" tabindex="-1">Tôi đã xử lý</button>
+  <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="kt-3" tabindex="-1" data-roles="admin coordinator">Quá hạn chờ người khác</button>
+</div>
+<div id="kt-1" role="tabpanel" class="text-sm">Panel 1</div>
+<div id="kt-2" role="tabpanel" class="text-sm" hidden>Panel 2</div>
+<div id="kt-3" role="tabpanel" class="text-sm" hidden>Panel 3 (chỉ Admin, Coordinator)</div>
+<nav class="event-tabs" aria-label="Tab Event (minh họa)">
+  <a class="event-tab is-active" href="#" aria-current="page">Tổng quan</a><a class="event-tab" href="#">Việc</a><a class="event-tab" href="#">Ngân sách</a><a class="event-tab" href="#">Giải đấu<span class="tag-p">P1</span></a>
+</nav>
+  </template>
+
+  <template data-kit="Form" data-note="Mỗi ô có label. Bắt buộc: .req. Lỗi: .field.has-error + .error-text role=alert + aria-invalid. Gợi ý: .hint.">
+<form class="form" novalidate onsubmit="return false">
+  <div class="form-grid">
+    <div class="field"><label class="label" for="k-name">Tên sự kiện<span class="req" aria-hidden="true">*</span></label><input class="input" id="k-name" placeholder="Ví dụ: Đêm nhạc Gió mùa đông"></div>
+    <div class="field"><label class="label" for="k-unit">Đơn vị<span class="req" aria-hidden="true">*</span></label><select class="select" id="k-unit"><option>Khoa Công nghệ thông tin</option><option disabled>CLB Nhiếp ảnh (ngừng hoạt động)</option></select><p class="hint">Chỉ đơn vị đang hoạt động mà bạn được gửi.</p></div>
+    <div class="field has-error"><label class="label" for="k-end">Ngày kết thúc<span class="req" aria-hidden="true">*</span></label><input class="input" id="k-end" type="date" value="2027-01-10" aria-invalid="true" aria-describedby="k-end-e"><p class="error-text" id="k-end-e" role="alert"><span data-icon="alert-triangle"></span>Ngày kết thúc không được trước ngày bắt đầu.</p></div>
+    <div class="field"><label class="label" for="k-budget">Ngân sách đề nghị<span class="req" aria-hidden="true">*</span></label><div class="input-affix"><input class="input num" id="k-budget" inputmode="numeric" value="40.000.000"><span class="input-affix__suffix">₫</span></div></div>
+    <div class="field span-2"><label class="label" for="k-purpose">Mục đích<span class="req" aria-hidden="true">*</span></label><textarea class="textarea" id="k-purpose" placeholder="Sự kiện để làm gì, cho ai"></textarea></div>
+    <fieldset class="field"><legend class="label">Đối tượng<span class="req" aria-hidden="true">*</span></legend>
+      <div class="segmented"><label><input type="radio" name="k-aud" checked><span>Sinh viên nội bộ</span></label><label><input type="radio" name="k-aud"><span>Có khách ngoài trường</span></label><label><input type="radio" name="k-aud"><span>Mở công chúng</span></label></div>
+    </fieldset>
+    <fieldset class="field"><legend class="label">Chỗ<span class="req" aria-hidden="true">*</span></legend>
+      <div class="choice-list"><label class="choice"><input type="radio" name="k-venue" checked>Nội bộ<span class="choice__hint"></span></label><label class="choice"><input type="radio" name="k-venue"><span>Ngoài trường<span class="choice__hint">Không sinh cổng Cơ sở</span></span></label></div>
+    </fieldset>
+    <div class="field"><label class="choice"><input type="checkbox" checked>Qua đêm</label></div>
+    <div class="field"><label class="switch"><input type="checkbox" checked><span class="switch__track"></span>Cổng rủi ro đang bật</label></div>
+    <div class="field"><label class="label" for="k-ro">Chỉ đọc</label><input class="input" id="k-ro" value="Phiên bản 3" readonly></div>
+    <div class="field"><label class="label" for="k-dis">Bị khóa</label><input class="input" id="k-dis" value="VND" disabled><p class="hint">Tiền tệ chỉ sửa được khi chưa có expense.</p></div>
+  </div>
+  <div class="form-actions"><button type="button" class="btn btn--outline">Lưu nháp</button><button type="submit" class="btn"><span data-icon="send"></span>Gửi yêu cầu</button></div>
+</form>
+  </template>
+
+  <template data-kit="Danh sách khóa–giá trị" data-note=".dl dùng cho tóm tắt chi tiết. .dl--2col cho 4 cột.">
+<dl class="dl">
+  <dt>Đơn vị</dt><dd>Đoàn trường</dd>
+  <dt>Thời gian</dt><dd>23/01/2027 – 24/01/2027</dd>
+  <dt>Ngân sách đề nghị</dt><dd><span class="lock-text"><span data-icon="lock"></span>Chỉ người gửi, Finance Officer và Workspace Admin xem được</span></dd>
+</dl>
+  </template>
+
+  <template data-kit="Thông báo trong trang (alert)" data-note="role=status cho thông tin, role=alert cho lỗi cần chú ý ngay.">
+<div class="alert alert--info" role="status"><span data-icon="info"></span><span>Bạn đang được gán duyệt cổng <strong>Điều phối</strong> trên phiên bản 3.</span></div>
+<div class="alert alert--success"><span data-icon="circle-check"></span><div><p class="alert__title">Đã cấp Event EV-2026-014</p><p>Hạn mức đã trừ vào quỹ.</p></div><div class="alert__actions"><a class="btn btn--sm btn--outline" href="#">Mở Event</a></div></div>
+<div class="alert alert--warning"><span data-icon="alert-triangle"></span><span>CLB Tình nguyện Xanh chưa có Advisor. Yêu cầu chưa gửi được.</span></div>
+<div class="alert alert--danger" role="alert"><span data-icon="circle-x"></span><div><p class="alert__title">Bị từ chối ở cổng Điều phối</p><p>Bốc thăm trúng thưởng có thu phí là hình thức cá cược.</p></div></div>
+<div class="alert"><span data-icon="info"></span><span>Trung tính.</span></div>
+  </template>
+
+  <template data-kit="Avatar, người, tiến độ" data-note="DEMO.avatar(personId, 'sm'|'lg') và DEMO.personChip(personId) sinh markup này.">
+<div class="row row--wrap" id="kit-people"></div>
+<div class="avatar-stack"><span class="avatar avatar--t1">HY</span><span class="avatar avatar--t2">ĐL</span><span class="avatar avatar--t3">PL</span><span class="avatar avatar-stack__more">+4</span></div>
+<div style="max-width:360px"><div class="progress-label"><span>3 trên 5 cổng</span><span>60%</span></div><div class="progress progress--green"><div class="progress__bar" style="width:60%"></div></div></div>
+<div style="max-width:360px"><div class="progress-label"><span>Đã chi 59.200.000 ₫</span><span>49%</span></div><div class="progress"><div class="progress__bar" style="width:49%"></div></div></div>
+  </template>
+
+  <template data-kit="Timeline và stepper" data-note="Timeline cho cổng duyệt và lịch sử phiên bản; tone: success, pending, danger, muted, warning. Stepper cho wizard hoặc đóng sự kiện.">
+<ol class="timeline">
+  <li class="timeline__item timeline__item--success"><span class="timeline__marker"><span data-icon="check"></span></span><div class="timeline__body"><div class="timeline__head"><span class="timeline__title">Cổng Đơn vị</span><span class="badge badge--success">Đã duyệt</span></div><p class="timeline__meta">Duyệt bởi Hoàng Văn Nam · 05/12/2026 08:00 · trên phiên bản 3</p></div></li>
+  <li class="timeline__item timeline__item--pending"><span class="timeline__marker"><span data-icon="hourglass"></span></span><div class="timeline__body"><div class="timeline__head"><span class="timeline__title">Cổng Điều phối</span><span class="badge badge--pending">Chờ duyệt</span></div><p class="timeline__meta">Chờ quyết định trên phiên bản 3</p><div class="timeline__actions"><button type="button" class="btn btn--sm">Duyệt</button><button type="button" class="btn btn--sm btn--danger-outline">Từ chối</button></div></div></li>
+  <li class="timeline__item timeline__item--danger"><span class="timeline__marker"><span data-icon="x"></span></span><div class="timeline__body"><div class="timeline__head"><span class="timeline__title">Cổng Quỹ</span><span class="badge badge--danger">Từ chối</span></div><div class="timeline__note"><strong>Lý do:</strong> Thiếu dự toán chi tiết.</div></div></li>
+  <li class="timeline__item timeline__item--muted"><span class="timeline__marker"><span data-icon="history"></span></span><div class="timeline__body"><div class="timeline__head"><span class="timeline__title">Cổng Rủi ro</span><span class="badge badge--stale">Hết hiệu lực</span></div></div></li>
+</ol>
+<ol class="stepper">
+  <li class="stepper__step is-done"><span class="stepper__dot"><span data-icon="check" data-icon-class="icon--sm"></span></span>Thông tin trường</li>
+  <li class="stepper__step is-current" aria-current="step"><span class="stepper__dot">2</span>Năm học, tiền tệ</li>
+  <li class="stepper__step"><span class="stepper__dot">3</span>Đơn vị</li>
+  <li class="stepper__step"><span class="stepper__dot">4</span>Mời thành viên</li>
+</ol>
+  </template>
+
+  <template data-kit="Modal, xác nhận, drawer, dropdown, toast, tooltip" data-note="Modal/drawer: .overlay[hidden] + UI.openModal(id) hoặc data-open-modal. Esc đóng, focus bị giữ trong modal. UI.confirm trả Promise {ok, reason}.">
+<div class="row row--wrap">
+  <button type="button" class="btn btn--outline" data-open-modal="kit-modal">Mở modal</button>
+  <button type="button" class="btn btn--outline" id="kit-confirm">UI.confirm</button>
+  <button type="button" class="btn btn--danger-outline" id="kit-confirm-danger">Xác nhận có lý do</button>
+  <button type="button" class="btn btn--outline" data-open-modal="kit-drawer">Mở drawer</button>
+  <div class="dropdown">
+    <button type="button" class="btn btn--outline" data-dropdown-toggle aria-haspopup="menu" aria-expanded="false">Thao tác<span data-icon="chevron-down"></span></button>
+    <div class="dropdown__menu" role="menu" hidden>
+      <button type="button" class="dropdown__item" role="menuitem"><span data-icon="pencil"></span>Sửa</button>
+      <button type="button" class="dropdown__item" role="menuitem"><span data-icon="copy"></span>Nhân bản</button>
+      <div class="dropdown__sep"></div>
+      <button type="button" class="dropdown__item dropdown__item--danger" role="menuitem"><span data-icon="trash"></span>Ngừng dùng</button>
+    </div>
+  </div>
+  <button type="button" class="btn btn--outline" data-toast="Đã lưu nháp" data-toast-type="success">Toast</button>
+  <button type="button" class="btn btn--outline" id="kit-toast-error">Toast lỗi</button>
+  <span data-tooltip="Tooltip ngắn, dùng cho lý do bị khóa." tabindex="0" class="chip">Rê chuột vào đây</span>
+</div>
+<div class="overlay" id="kit-modal" role="dialog" aria-modal="true" aria-labelledby="kit-modal-t" hidden>
+  <div class="modal">
+    <div class="modal__head"><div><h2 class="modal__title" id="kit-modal-t">Tạo đơn vị</h2><p class="modal__desc">Tên không trùng trong workspace.</p></div><button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button></div>
+    <div class="field"><label class="label" for="km-name">Tên đơn vị<span class="req" aria-hidden="true">*</span></label><input class="input" id="km-name"></div>
+    <div class="modal__foot"><button type="button" class="btn btn--outline" data-close-modal>Hủy</button><button type="button" class="btn">Tạo</button></div>
+  </div>
+</div>
+<div class="overlay overlay--drawer" id="kit-drawer" role="dialog" aria-modal="true" aria-labelledby="kit-drawer-t" hidden>
+  <div class="drawer">
+    <div class="drawer__head"><div><h2 class="modal__title" id="kit-drawer-t">Ghi expense</h2><p class="modal__desc">Ngày hội việc làm CNTT 2026</p></div><button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button></div>
+    <div class="drawer__body"><div class="field"><label class="label" for="kd-cat">Hạng mục</label><input class="input" id="kd-cat"></div></div>
+    <div class="drawer__foot"><button type="button" class="btn btn--outline" data-close-modal>Hủy</button><button type="button" class="btn">Lưu</button></div>
+  </div>
+</div>
+  </template>
+
+  <template data-kit="Skeleton" data-note="Shell tự sinh skeleton cho trạng thái Đang tải (data-skeleton=table|cards|detail). Không bao giờ hiện số 0 giả khi đang tải.">
+<div class="skeleton-list" aria-hidden="true"><div class="skeleton skeleton--title"></div><div class="skeleton skeleton--text" style="width:60%"></div><div class="skeleton skeleton--row"></div><div class="skeleton skeleton--row"></div></div>
+  </template>
+
+  <template data-kit="Bốn trạng thái màn" data-note="Bọc nội dung bằng [data-state-root]. Bạn chỉ viết data và empty; shell tự sinh loading, forbidden (tiêu đề màn vẫn hiện) và error có nút Thử lại. Bấm các nút Trạng thái ở thanh demo để xem khối dưới đổi.">
+<div class="card card--flat" data-state-root data-skeleton="table">
+  <div class="page-header"><div class="page-header__main"><div><h2 class="section-title">Tiêu đề vẫn hiện ở mọi trạng thái</h2></div></div><div class="page-header__actions"><button type="button" class="btn btn--sm">Hành động</button></div></div>
+  <div data-state-view="data"><p class="text-sm">Nội dung dữ liệu.</p></div>
+  <div data-state-view="empty">
+    <div class="state-block">
+      <div class="state-block__icon"><span data-icon="inbox"></span></div>
+      <p class="state-block__title">Chưa có sự kiện được cấp</p>
+      <p class="state-block__text">Event được tạo khi một yêu cầu đã duyệt được cấp. Xem các yêu cầu đang chờ.</p>
+      <a class="btn" href="s07-requests.html">Xem yêu cầu</a>
+    </div>
+  </div>
+</div>
+  </template>
+
+  <template data-kit="Khối mô phỏng (chỉ demo)" data-note="Dùng cho công tắc giả lập điều kiện máy chủ (hết quota, lệch phiên bản). Không phải UI sản phẩm.">
+<div class="demo-sim"><span class="demo-sim__label"><span data-icon="info" data-icon-class="icon--sm"></span>Mô phỏng</span><label class="choice"><input type="checkbox">Hết quota gói</label></div>
+  </template>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, kit = UI.$('#kit'), toc = UI.$('#toc');
+      UI.$$('template[data-kit]').forEach(function (t, i) {
+        var id = 'k' + i, src = t.innerHTML.replace(/^\n+|\s+$/g, '');
+        var sec = UI.el('<section class="kit-section" id="' + id + '"><div><h2 class="section-title">' + t.dataset.kit + '</h2><p class="text-sm muted">' + (t.dataset.note || '') + '</p></div><div class="kit-demo' + (i % 2 ? '' : ' kit-demo--white') + '"></div><details class="kit-code"><summary>Markup</summary><pre></pre></details></section>');
+        sec.querySelector('.kit-demo').appendChild(t.content.cloneNode(true));
+        sec.querySelector('pre').textContent = src;
+        kit.appendChild(sec);
+        toc.appendChild(UI.el('<a class="pill" href="#' + id + '">' + t.dataset.kit + '</a>'));
+      });
+      UI.$('#kit-badges').innerHTML = Object.keys(D.status).map(function (kind) {
+        return '<div class="row row--wrap"><span class="code" style="width:90px">' + kind + '</span>' + Object.keys(D.status[kind]).map(function (k) { return D.badge(kind, k); }).join('') + '</div>';
+      }).join('');
+      UI.$('#kit-people').innerHTML = D.avatar('p07', 'sm') + D.avatar('p08') + D.avatar('p10', 'lg') + D.personChip('p03') + D.personChip(null);
+      UI.bindTable('#kit-table', { pageSize: 2 });
+      UI.$('#kit-confirm').addEventListener('click', function () { UI.confirm({ title: 'Duyệt cổng Điều phối?', body: 'Quyết định gắn với phiên bản 3.', confirmText: 'Duyệt' }).then(function (r) { UI.toast(r.ok ? 'Đã xác nhận' : 'Đã hủy', r.ok ? 'success' : 'info'); }); });
+      UI.$('#kit-confirm-danger').addEventListener('click', function () { UI.confirm({ title: 'Từ chối cổng Quỹ?', body: 'Yêu cầu sẽ chuyển sang Từ chối.', danger: true, requireReason: true, reasonLabel: 'Lý do từ chối', confirmText: 'Từ chối' }).then(function (r) { if (r.ok) UI.toast('Lý do: ' + r.reason, 'info'); }); });
+      UI.$('#kit-toast-error').addEventListener('click', function () { UI.toast('Không lưu được. Thử lại sau.', 'error'); });
+      UI.prepareStates();
+      UI.refresh();
+    })();
+  </script>
+</body>
+</html>

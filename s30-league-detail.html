@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chi tiết giải · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .source-strip { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border: 1px solid var(--color-stroke2-app); border-radius: var(--radius-lg); background: var(--color-box-app); font-size: 13px; }
+    .source-strip__brand { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--color-ink-app); }
+    .tab-panel { padding-top: 4px; }
+  </style>
+</head>
+<body data-screen="s30" data-event="ev-03">
+
+  <div class="page" data-state-root data-skeleton="detail">
+    <div class="page-header">
+      <div class="page-header__main" style="min-width:0">
+        <span class="page-header__icon" data-icon="trophy"></span>
+        <div style="min-width:0">
+          <nav class="breadcrumb" aria-label="Đường dẫn"><a id="crumb-list" href="s29-event-league.html">Giải đấu</a><span data-icon="chevron-right"></span><span id="crumb"></span></nav>
+          <h2 class="page-title" id="title">Chi tiết giải</h2>
+          <div class="row row--wrap" id="meta" style="margin-top:6px;gap:8px 14px"></div>
+        </div>
+      </div>
+      <div class="page-header__actions">
+        <div class="stack stack--sm" style="align-items:flex-end">
+          <div class="row row--wrap" id="head-actions" style="gap:8px;justify-content:flex-end"></div>
+          <ul class="hint" id="head-hints" style="margin:0;padding:0;list-style:none;text-align:right"></ul>
+        </div>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack">
+      <div class="source-strip" role="note">
+        <span class="source-strip__brand"><span data-icon="trophy"></span>Nội dung từ Sportech</span>
+        <span class="muted">Đội, lịch thi đấu, bảng xếp hạng, thống kê, sân và cài đặt do Sportech trả về. Thao tác ghi được gửi sang Sportech.</span>
+        <span class="text-xs muted ml-auto" id="synced"></span>
+      </div>
+      <div id="banner"></div>
+
+      <div class="tabs" role="tablist" data-tabs aria-label="Nội dung giải">
+        <button type="button" class="tab is-active" role="tab" aria-selected="true" aria-controls="p-teams" id="t-teams">Đội và vận động viên<span class="tab__count" id="c-teams"></span></button>
+        <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="p-matches" tabindex="-1">Lịch thi đấu<span class="tab__count" id="c-matches"></span></button>
+        <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="p-standings" tabindex="-1">Bảng xếp hạng</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="p-stats" tabindex="-1">Thống kê</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="p-courts" tabindex="-1">Sân</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="p-settings" tabindex="-1">Cài đặt</button>
+      </div>
+
+      <div id="p-teams" role="tabpanel" aria-labelledby="t-teams" class="tab-panel stack"></div>
+      <div id="p-matches" role="tabpanel" class="tab-panel" hidden></div>
+      <div id="p-standings" role="tabpanel" class="tab-panel" hidden></div>
+      <div id="p-stats" role="tabpanel" class="tab-panel" hidden></div>
+      <div id="p-courts" role="tabpanel" class="tab-panel" hidden></div>
+      <div id="p-settings" role="tabpanel" class="tab-panel" hidden></div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="trophy"></span></div>
+        <p class="state-block__title">Sportech chưa trả nội dung cho giải này</p>
+        <p class="state-block__text">Giải đã được tạo nhưng chưa có đội, lịch hay cài đặt. Thêm đội để Sportech xếp lịch.</p>
+        <a class="btn btn--outline" id="empty-back" href="s29-event-league.html"><span data-icon="arrow-left"></span>Về danh sách giải</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit league -->
+  <div class="overlay" id="m-edit" role="dialog" aria-modal="true" aria-labelledby="m-edit-t" hidden>
+    <div class="modal">
+      <div class="modal__head"><div><h2 class="modal__title" id="m-edit-t">Sửa giải</h2><p class="modal__desc">Thay đổi được gửi sang Sportech.</p></div><button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button></div>
+      <form class="form" id="f-edit" novalidate>
+        <div class="field" id="fld-ename"><label class="label" for="e-name">Tên giải<span class="req" aria-hidden="true">*</span></label><input class="input" id="e-name" aria-describedby="e-name-e"><p class="error-text" id="e-name-e" role="alert" hidden></p></div>
+        <div class="field"><label class="label" for="e-sport">Môn</label><input class="input" id="e-sport"></div>
+        <div class="modal__foot"><button type="button" class="btn btn--outline" data-close-modal>Hủy</button><button type="submit" class="btn">Lưu</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add team -->
+  <div class="overlay" id="m-team" role="dialog" aria-modal="true" aria-labelledby="m-team-t" hidden>
+    <div class="modal">
+      <div class="modal__head"><div><h2 class="modal__title" id="m-team-t">Thêm đội hoặc vận động viên</h2><p class="modal__desc">Đội được thêm vào giải trên Sportech.</p></div><button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button></div>
+      <form class="form" id="f-team" novalidate>
+        <div class="form-grid">
+          <div class="field span-2" id="fld-tname"><label class="label" for="t-name">Tên đội hoặc vận động viên<span class="req" aria-hidden="true">*</span></label><input class="input" id="t-name" placeholder="Ví dụ: Khoa Hóa học" aria-describedby="t-name-e"><p class="error-text" id="t-name-e" role="alert" hidden></p></div>
+          <div class="field"><label class="label" for="t-unit">Đơn vị</label><input class="input" id="t-unit" placeholder="Ví dụ: Khoa Hóa học"></div>
+          <div class="field" id="fld-tsize"><label class="label" for="t-size">Số vận động viên<span class="req" aria-hidden="true">*</span></label><input class="input num" id="t-size" inputmode="numeric" value="1" aria-describedby="t-size-e"><p class="error-text" id="t-size-e" role="alert" hidden></p></div>
+          <div class="field span-2"><label class="label" for="t-captain">Đội trưởng hoặc liên hệ</label><input class="input" id="t-captain"></div>
+        </div>
+        <div class="modal__foot"><button type="button" class="btn btn--outline" data-close-modal>Hủy</button><button type="submit" class="btn">Thêm</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Import file -->
+  <div class="overlay" id="m-import" role="dialog" aria-modal="true" aria-labelledby="m-import-t" hidden>
+    <div class="modal">
+      <div class="modal__head"><div><h2 class="modal__title" id="m-import-t">Nhập đội từ file</h2><p class="modal__desc">File Excel hoặc CSV theo mẫu của Sportech: tên đội, đơn vị, số vận động viên, đội trưởng.</p></div><button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button></div>
+      <form class="form" id="f-import" novalidate>
+        <div class="field" id="fld-file"><label class="label" for="i-file">File danh sách<span class="req" aria-hidden="true">*</span></label><input class="input" id="i-file" type="file" accept=".xlsx,.csv" aria-describedby="i-file-e"><p class="error-text" id="i-file-e" role="alert" hidden></p></div>
+        <div class="modal__foot"><button type="button" class="btn btn--outline" data-close-modal>Hủy</button><button type="submit" class="btn" id="i-ok"><span data-icon="upload"></span>Nhập</button></div>
+      </form>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$, $$ = UI.$$;
+      var SYNCED_AT = D.TODAY + 'T08:30';
+      // Page-local content as Sportech would return it.
+      var SPORTECH = {
+        'lg-01': {
+          format: 'Vòng bảng hai bảng, đội nhất và nhì mỗi bảng vào bán kết', maxTeams: 10, regDeadline: '2026-12-15', courts: ['Sân A, Nhà thi đấu đa năng', 'Sân B, Nhà thi đấu đa năng'],
+          teams: [['Khoa Công nghệ thông tin', 'Khoa Công nghệ thông tin', 10, 'Bùi Đức Long'], ['Khoa Kinh tế', 'Khoa Kinh tế', 9, 'Lã Minh Quân'], ['Khoa Ngoại ngữ', 'Khoa Ngoại ngữ', 8, 'Hà Gia Huy'], ['Khoa Cơ khí', 'Khoa Cơ khí', 10, 'Võ Đình Phúc'],
+            ['Khoa Luật', 'Khoa Luật', 9, 'Châu Tuấn Kiệt'], ['Khoa Môi trường', 'Khoa Môi trường', 8, 'Lục Văn Toàn'], ['Đội khách Cao đẳng Bình Minh', 'Khách mời', 10, 'Thân Quốc Bảo'], ['Đội khách Học viện Sao Mai', 'Khách mời', 9, 'Ông Trí Dũng']]
+        },
+        'lg-02': {
+          format: 'Loại trực tiếp một lượt', maxTeams: 16, regDeadline: '2026-12-15', courts: ['Sân cầu lông 1 đến 4, Nhà thi đấu đa năng'],
+          teams: ['Công nghệ thông tin', 'Kinh tế', 'Ngoại ngữ', 'Cơ khí', 'Luật', 'Môi trường', 'Truyền thông', 'Tình nguyện Xanh'].reduce(function (a, u) { return a.concat([['Đôi ' + u + ' 1', u, 2, ''], ['Đôi ' + u + ' 2', u, 2, '']]); }, [])
+        }
+      };
+      var IMPORT_SAMPLE = [['Khoa Hóa học', 'Khoa Hóa học', 8, 'Đàm Khánh Linh'], ['Khoa Sinh học', 'Khoa Sinh học', 9, 'Quách Bảo Ngọc']];
+      var lg = null, sp = null;
+
+      function pad(n) { return (n < 10 ? '0' : '') + n; }
+      function levelOf(ev, role, user) {
+        if (!ev.modules.league) return 'none';
+        var m = D.eventMember(ev.id, user.id);
+        if (m) return m.perms.league;
+        return ['admin', 'coordinator', 'orgowner'].indexOf(role) !== -1 ? 'view' : 'none';
+      }
+      function remaining(ev) { var q = ev.leagueQuota || { total: 0, used: 0 }; return q.total - q.used; }
+      function content(l) {
+        if (!SPORTECH[l.id]) SPORTECH[l.id] = { format: 'Chưa cấu hình', maxTeams: null, regDeadline: null, courts: [], teams: [] };
+        return SPORTECH[l.id];
+      }
+      // First round as Sportech schedules it: pairs in list order, alternating courts.
+      function matches(l, ev) {
+        var t = content(l).teams, courts = content(l).courts, out = [];
+        for (var i = 0; i + 1 < t.length; i += 2) {
+          var mins = 8 * 60 + (i / 2) * 90;
+          out.push({ round: 'Vòng 1', at: ev.start.slice(0, 10) + 'T' + pad(Math.floor(mins / 60)) + ':' + pad(mins % 60), court: courts[(i / 2) % Math.max(1, courts.length)] || 'Chưa xếp sân', a: t[i][0], b: t[i + 1][0] });
+        }
+        return out;
+      }
+
+      // ---------------- Header + actions ----------------
+      function renderHeader(ctx, manage) {
+        var ev = ctx.event;
+        $('#crumb-list').href = UI.eventHref('s29-event-league.html');
+        $('#empty-back').href = UI.eventHref('s29-event-league.html');
+        $('#crumb').textContent = lg.name;
+        $('#title').textContent = lg.name;
+        $('#meta').innerHTML = D.badge('league', lg.status) + '<span class="chip">' + esc(lg.sport) + '</span><span class="text-sm muted">' + content(lg).teams.length + ' đội · tạo bởi ' + esc(D.person(lg.createdBy) ? D.person(lg.createdBy).name : 'Sportech') + '</span>';
+        $('#synced').textContent = 'Đồng bộ lần cuối ' + D.fmtDateTime(SYNCED_AT);
+        if (!manage) { $('#head-actions').innerHTML = ''; $('#head-hints').innerHTML = ''; return; }
+        var closed = lg.status === 'cancelled' || lg.status === 'finished', left = remaining(ev);
+        var btns = [
+          ['edit', 'pencil', 'Sửa', 'btn--outline', closed ? 'Giải đã ' + D.status.league[lg.status].label.toLowerCase() + ', không sửa được.' : ''],
+          ['clone', 'copy', 'Nhân bản', 'btn--outline', left <= 0 ? 'Hết lượt tạo giải nên không nhân bản được.' : ''],
+          ['start', 'flag', 'Bắt đầu', '', lg.status !== 'not_started' ? 'Giải không còn ở trạng thái Chưa bắt đầu.' : content(lg).teams.length < 2 ? 'Cần ít nhất 2 đội để bắt đầu.' : ''],
+          ['cancel', 'x', 'Hủy giải', 'btn--danger-outline', closed ? 'Giải đã ' + D.status.league[lg.status].label.toLowerCase() + '.' : '']
+        ];
+        $('#head-actions').innerHTML = btns.map(function (b) { return '<button type="button" class="btn ' + b[3] + '" data-act="' + b[0] + '"><span data-icon="' + b[1] + '"></span>' + b[2] + '</button>'; }).join('');
+        $('#head-hints').innerHTML = btns.filter(function (b) { return b[4]; }).map(function (b) { return '<li>' + b[2] + ': ' + esc(b[4].charAt(0).toLowerCase() + b[4].slice(1)) + '</li>'; }).join('');
+        UI.refresh($('#head-actions'));
+        btns.forEach(function (b) { UI.setDisabled($('[data-act="' + b[0] + '"]'), b[4] || null); });
+      }
+
+      // ---------------- Tabs ----------------
+      function addReason() {
+        if (lg.status === 'cancelled') return 'Giải đã hủy, không thêm đội.';
+        if (lg.status !== 'not_started') return 'Giải đã bắt đầu, không thêm đội mới.';
+        return null;
+      }
+      function renderTeams(manage) {
+        var t = content(lg).teams, reason = addReason();
+        $('#c-teams').textContent = t.length;
+        var tools = manage ? '<div class="toolbar"><p class="text-sm muted">' + t.length + (content(lg).maxTeams ? '/' + content(lg).maxTeams : '') + ' đội đã đăng ký</p><div class="row" style="gap:8px"><button type="button" class="btn btn--outline" data-act="import"><span data-icon="upload"></span>Nhập file</button><button type="button" class="btn" data-act="add"><span data-icon="plus"></span>Thêm đội hoặc vận động viên</button></div></div>' + (reason ? '<p class="hint" style="text-align:right">' + esc(reason) + '</p>' : '') : '';
+        $('#p-teams').innerHTML = tools + (t.length
+          ? '<div class="table-wrap"><table class="table"><thead><tr><th scope="col" class="col-title">Đội hoặc vận động viên</th><th scope="col">Đơn vị</th><th scope="col" class="col-num">Số vận động viên</th><th scope="col">Đội trưởng hoặc liên hệ</th></tr></thead><tbody>' +
+            t.map(function (r) { return '<tr><td><div class="cell-title">' + esc(r[0]) + '</div></td><td>' + esc(r[1] || '—') + '</td><td class="num">' + r[2] + '</td><td>' + (r[3] ? esc(r[3]) : '<span class="muted">Chưa có</span>') + '</td></tr>'; }).join('') + '</tbody></table></div>'
+          : '<p class="empty-inline">Giải chưa có đội hoặc vận động viên.' + (manage ? ' Thêm từng đội hoặc nhập từ file.' : '') + '</p>');
+        if (manage) { UI.refresh($('#p-teams')); $$('#p-teams [data-act]').forEach(function (b) { UI.setDisabled(b, reason); }); }
+      }
+      function renderMatches(ev) {
+        var m = matches(lg, ev);
+        $('#c-matches').textContent = m.length;
+        $('#p-matches').innerHTML = m.length
+          ? '<div class="table-wrap"><table class="table"><thead><tr><th scope="col">Vòng</th><th scope="col">Thời gian</th><th scope="col">Sân</th><th scope="col" class="col-title">Trận</th><th scope="col">Kết quả</th></tr></thead><tbody>' +
+            m.map(function (x) { return '<tr><td>' + x.round + '</td><td class="nowrap">' + D.fmtDateTime(x.at) + '</td><td>' + esc(x.court) + '</td><td>' + esc(x.a) + ' <span class="muted">gặp</span> ' + esc(x.b) + '</td><td><span class="muted">' + (lg.status === 'cancelled' ? 'Đã hủy' : 'Chưa đấu') + '</span></td></tr>'; }).join('') + '</tbody></table></div>' +
+            '<p class="text-xs muted" style="margin-top:8px">Sportech xếp các vòng sau khi có kết quả vòng trước.</p>'
+          : '<p class="empty-inline">Sportech chưa xếp lịch vì giải chưa đủ 2 đội.</p>';
+      }
+      function renderStatic(ctx) {
+        var c = content(lg), noResult = lg.status === 'not_started' ? 'Giải chưa bắt đầu.' : lg.status === 'cancelled' ? 'Giải đã hủy.' : 'Chưa có trận nào được ghi kết quả.';
+        $('#p-standings').innerHTML = '<p class="empty-inline">' + noResult + ' Bảng xếp hạng hiện khi Sportech có kết quả trận đầu tiên.</p>';
+        $('#p-stats').innerHTML = '<p class="empty-inline">' + noResult + ' Thống kê vận động viên và đội hiện khi Sportech ghi nhận số liệu.</p>';
+        $('#p-courts').innerHTML = (c.courts.length ? '<ul class="list">' + c.courts.map(function (s) { return '<li class="list__item"><span data-icon="map-pin"></span><span class="list__main"><span class="list__title" style="display:block">' + esc(s) + '</span><span class="list__meta">Sân thi đấu Sportech dùng để xếp lịch</span></span></li>'; }).join('') + '</ul>' : '<p class="empty-inline">Sportech chưa có sân cho giải này.</p>') +
+          '<p class="text-sm" style="margin-top:10px">Giờ dùng sân trong trường do Facilities xác nhận ở <a class="link" href="' + UI.eventHref('s26-bookings.html') + '">tab Chỗ của Event</a>.</p>';
+        $('#p-settings').innerHTML = '<dl class="dl"><dt>Thể thức</dt><dd>' + esc(c.format) + '</dd><dt>Số đội tối đa</dt><dd>' + (c.maxTeams || '<span class="muted">Chưa đặt</span>') + '</dd><dt>Hạn đăng ký</dt><dd>' + D.fmtDate(c.regDeadline) + '</dd><dt>Thời gian thi đấu</dt><dd>' + D.fmtRange(ctx.event.start, ctx.event.end) + '</dd><dt>Môn</dt><dd>' + esc(lg.sport) + '</dd></dl>';
+      }
+
+      // ---------------- Render ----------------
+      function draw(ctx) {
+        var ev = ctx.event, lv = levelOf(ev, ctx.role, ctx.user);
+        if (lv === 'none') { UI.setState('forbidden'); return; }
+        if (UI.getState() === 'forbidden') UI.setState('data');
+        var mine = D.leagues.filter(function (l) { return l.eventId === ev.id; });
+        lg = D.byId(mine, UI.qs('id')) || (lg && mine.indexOf(lg) !== -1 ? lg : mine[0]);
+        if (!lg) { $('#title').textContent = 'Event chưa có giải'; if (UI.getState() === 'data') UI.setState('empty'); return; }
+        sp = content(lg);
+        var manage = lv === 'manage';
+        renderHeader(ctx, manage);
+        $('#banner').innerHTML = !manage ? '<div class="alert"><span data-icon="eye"></span><span>Bạn có quyền League <strong>Xem</strong> trong Event này: chỉ đọc nội dung giải.</span></div>'
+          : lg.status === 'cancelled' ? '<div class="alert alert--warning"><span data-icon="alert-triangle"></span><span>Giải đã hủy' + (lg.cancelReason ? ': ' + esc(lg.cancelReason) : '') + '. Nội dung vẫn xem được.</span></div>' : '';
+        renderTeams(manage); renderMatches(ev); renderStatic(ctx);
+      }
+      UI.render(draw);
+      function redraw() { draw({ role: document.body.dataset.role, user: D.currentUser(), event: UI.event }); UI.refresh(); }
+
+      // ---------------- Actions ----------------
+      function setErr(fld, input, errEl, msg) {
+        $(fld).classList.toggle('has-error', !!msg); $(input).setAttribute('aria-invalid', String(!!msg));
+        var e = $(errEl); e.hidden = !msg; e.innerHTML = msg ? UI.icon('alert-triangle') + esc(msg) : '';
+      }
+      function act(kind, btn) {
+        var ev = UI.event;
+        if (kind === 'edit') { $('#e-name').value = lg.name; $('#e-sport').value = lg.sport; setErr('#fld-ename', '#e-name', '#e-name-e', ''); UI.openModal('m-edit'); }
+        else if (kind === 'add') { ['#t-name', '#t-unit', '#t-captain'].forEach(function (s) { $(s).value = ''; }); $('#t-size').value = '1'; setErr('#fld-tname', '#t-name', '#t-name-e', ''); setErr('#fld-tsize', '#t-size', '#t-size-e', ''); UI.openModal('m-team'); }
+        else if (kind === 'import') { $('#i-file').value = ''; setErr('#fld-file', '#i-file', '#i-file-e', ''); UI.openModal('m-import'); }
+        else if (kind === 'clone') {
+          UI.confirm({ title: 'Nhân bản "' + esc(lg.name) + '"?', body: 'Sportech tạo giải mới cùng thể thức và cài đặt, chưa có kết quả. Dùng 1 lượt tạo giải, còn ' + remaining(ev) + ' lượt.', confirmText: 'Nhân bản', icon: 'copy' }).then(function (r) {
+            if (!r.ok) return;
+            if (remaining(ev) <= 0) { UI.toast('Sportech từ chối: Event đã hết lượt tạo giải.', 'error'); return; }
+            var copy = { id: 'lg-c' + Date.now(), eventId: ev.id, name: lg.name + ' (bản sao)', sport: lg.sport, status: 'not_started', teams: 0, createdBy: D.currentUser().id };
+            D.leagues.push(copy);
+            SPORTECH[copy.id] = { format: sp.format, maxTeams: sp.maxTeams, regDeadline: sp.regDeadline, courts: sp.courts.slice(), teams: [] };
+            ev.leagueQuota.used += 1;   // value as returned by Sportech
+            redraw(); UI.toast('Đã nhân bản thành "' + copy.name + '". Còn ' + remaining(ev) + ' lượt tạo giải.', 'success');
+          });
+        }
+        else if (kind === 'start') {
+          UI.confirm({ title: 'Bắt đầu "' + esc(lg.name) + '"?', body: 'Sportech khóa danh sách ' + sp.teams.length + ' đội và mở ghi kết quả theo lịch thi đấu.', confirmText: 'Bắt đầu', icon: 'flag' }).then(function (r) {
+            if (!r.ok) return;
+            UI.setLoading(btn, true);
+            setTimeout(function () { lg.status = 'ongoing'; redraw(); UI.toast('Giải đã bắt đầu trên Sportech.', 'success'); }, 500);
+          });
+        }
+        else if (kind === 'cancel') {
+          UI.confirm({ title: 'Hủy "' + esc(lg.name) + '"?', body: 'Giải chuyển sang Đã hủy trên Sportech; đội và lịch vẫn xem được. Số lượt còn lại hiển thị theo số Sportech trả về.', danger: true, requireReason: true, reasonLabel: 'Lý do hủy giải', reasonPlaceholder: 'Ví dụ: Không đủ đội đăng ký', confirmText: 'Hủy giải', cancelText: 'Giữ giải' }).then(function (r) {
+            if (!r.ok) return;
+            lg.status = 'cancelled'; lg.cancelReason = r.reason;
+            redraw(); UI.toast('Đã hủy giải.', 'info');
+          });
+        }
+      }
+      $('#f-edit').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var name = $('#e-name').value.trim();
+        setErr('#fld-ename', '#e-name', '#e-name-e', name ? '' : 'Nhập tên giải.');
+        if (!name) { $('#e-name').focus(); return; }
+        lg.name = name; lg.sport = $('#e-sport').value.trim() || lg.sport;
+        UI.closeModal('m-edit'); redraw(); UI.toast('Đã lưu thay đổi lên Sportech.', 'success');
+      });
+      $('#f-team').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var name = $('#t-name').value.trim(), size = parseInt($('#t-size').value, 10);
+        var dup = sp.teams.some(function (t) { return UI.norm(t[0]) === UI.norm(name); });
+        var full = sp.maxTeams && sp.teams.length >= sp.maxTeams;
+        setErr('#fld-tname', '#t-name', '#t-name-e', !name ? 'Nhập tên đội hoặc vận động viên.' : dup ? 'Giải đã có đội tên này.' : full ? 'Giải đã đủ ' + sp.maxTeams + ' đội theo cài đặt.' : '');
+        setErr('#fld-tsize', '#t-size', '#t-size-e', !size || size < 1 || size > 30 ? 'Nhập từ 1 đến 30 vận động viên.' : '');
+        var bad = $('#m-team [aria-invalid="true"]'); if (bad) { bad.focus(); return; }
+        sp.teams.push([name, $('#t-unit').value.trim(), size, $('#t-captain').value.trim()]); lg.teams = sp.teams.length;
+        UI.closeModal('m-team'); redraw(); UI.toast('Đã thêm ' + name + ' vào giải.', 'success');
+      });
+      $('#f-import').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var f = $('#i-file').files[0];
+        setErr('#fld-file', '#i-file', '#i-file-e', !f ? 'Chọn file Excel hoặc CSV.' : !/\.(xlsx|csv)$/i.test(f.name) ? 'Chỉ nhận file .xlsx hoặc .csv.' : '');
+        if (!f || !/\.(xlsx|csv)$/i.test(f.name)) { $('#i-file').focus(); return; }
+        var added = IMPORT_SAMPLE.filter(function (r) { return !sp.teams.some(function (t) { return t[0] === r[0]; }); });
+        if (sp.maxTeams) added = added.slice(0, Math.max(0, sp.maxTeams - sp.teams.length));
+        UI.setLoading($('#i-ok'), true);
+        setTimeout(function () {
+          UI.setLoading($('#i-ok'), false);
+          added.forEach(function (r) { sp.teams.push(r.slice()); }); lg.teams = sp.teams.length;
+          UI.closeModal('m-import'); redraw();
+          UI.toast(added.length ? 'Đã nhập ' + added.length + ' đội từ ' + f.name + '.' : 'File không có đội mới hoặc giải đã đủ số đội.', added.length ? 'success' : 'warning');
+        }, 600);
+      });
+      document.addEventListener('click', function (e) { var t = e.target.closest('[data-act]'); if (t && !t.disabled) act(t.dataset.act, t); });
+    })();
+  </script>
+</body>
+</html>

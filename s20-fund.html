@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quỹ workspace · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .fund-meta { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+    .fund-meta__item { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
+    .fund-meta__item dt { color: var(--color-icon2-app); }
+    .fund-meta__item dd { margin: 0; font-weight: 600; }
+    .table tfoot td { font-weight: 600; border-top: 1px solid var(--color-stroke3-app); }
+    .preview-line { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+    .year-list { margin: 0; padding: 0; list-style: none; }
+    #stats .stat__value { white-space: nowrap; }
+    @media (max-width: 1380px) { #stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  </style>
+</head>
+<body data-screen="s20">
+
+  <div class="page" data-state-root data-skeleton="cards">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="wallet"></span>
+        <div>
+          <h1 class="page-title">Quỹ workspace</h1>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+      <div class="page-header__actions" id="head-actions" data-roles="finance admin">
+        <button type="button" class="btn btn--outline" id="btn-year"><span data-icon="calendar"></span>Mở năm học mới</button>
+        <button type="button" class="btn btn--outline" id="btn-reduce">Giảm quỹ</button>
+        <button type="button" class="btn" id="btn-add"><span data-icon="plus"></span>Cấp thêm</button>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack">
+      <div id="banners" class="stack stack--sm"></div>
+
+      <section class="card card--flat" aria-labelledby="sum-h">
+        <div class="card__head">
+          <h2 class="card__title" id="sum-h"><span data-icon="wallet"></span>Tổng quan quỹ</h2>
+          <dl class="fund-meta" id="fund-meta"></dl>
+        </div>
+        <div class="grid grid--4" id="stats"></div>
+        <div style="margin-top:16px">
+          <div class="progress-label"><span id="alloc-label"></span><span id="alloc-pct"></span></div>
+          <div class="progress progress--green"><div class="progress__bar" id="alloc-bar"></div></div>
+          <p class="hint" style="margin-top:8px">Còn phân bổ được = số cấp trừ hạn mức còn hiệu lực của các Event. Event đã đóng tài chính chỉ giữ phần đã chi, phần chưa chi trả về quỹ. Đã chi chỉ tính expense đã ghi, không cộng đề nghị mua.</p>
+        </div>
+      </section>
+
+      <section class="card card--flat stack" aria-labelledby="alloc-h" id="alloc-scope">
+        <div class="card__head" style="margin:0">
+          <h2 class="card__title" id="alloc-h"><span data-icon="calendar-days"></span>Bảng phân bổ cho Event</h2>
+          <div class="toolbar__filters" data-filter="closed" role="group" aria-label="Lọc theo đóng tài chính" id="alloc-pills"></div>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th scope="col" class="col-title">Event</th><th scope="col" class="col-unit">Đơn vị</th><th scope="col" class="col-num">Hạn mức</th><th scope="col" class="col-num">Đã chi</th><th scope="col" class="col-num">Available</th><th scope="col">Đóng tài chính</th></tr></thead>
+            <tbody id="alloc-rows"></tbody>
+            <tfoot><tr id="alloc-total"></tr></tfoot>
+          </table>
+        </div>
+        <div class="table-foot"><p class="text-xs muted" id="alloc-note"></p><div data-pagination></div></div>
+      </section>
+
+      <section class="card card--flat stack" aria-labelledby="adj-h">
+        <div class="card__head" style="margin:0">
+          <h2 class="card__title" id="adj-h"><span data-icon="history"></span>Bảng cấp quỹ</h2>
+          <span class="card__subtitle">Mỗi lần cấp thêm hoặc giảm đều có lý do và được ghi audit</span>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th scope="col">Ngày</th><th scope="col" class="col-num">Số thêm hoặc giảm</th><th scope="col" class="col-title">Lý do</th><th scope="col">Người làm</th></tr></thead>
+            <tbody id="adj-rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="wallet"></span></div>
+        <p class="state-block__title">Chưa cấp quỹ cho năm học này</p>
+        <p class="state-block__text">Quỹ năm học chưa có dòng cấp nào. Khi quỹ được cấp, Coordinator mới cấp được hạn mức cho Event dùng quỹ trường.</p>
+        <button type="button" class="btn" data-roles="finance admin" data-open-adjust="add"><span data-icon="plus"></span>Cấp quỹ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cấp thêm / Giảm quỹ -->
+  <div class="overlay" id="m-adjust" role="dialog" aria-modal="true" aria-labelledby="m-adjust-t" hidden>
+    <div class="modal">
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-adjust-t"></h2><p class="modal__desc" id="m-adjust-d"></p></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <form class="form" id="f-adjust" novalidate>
+        <div class="field" id="fa-amount-f">
+          <label class="label" for="fa-amount">Số tiền<span class="req" aria-hidden="true">*</span></label>
+          <div class="input-affix"><input class="input num" id="fa-amount" inputmode="numeric" autocomplete="off" aria-describedby="fa-amount-h fa-amount-e"><span class="input-affix__suffix">₫</span></div>
+          <p class="hint" id="fa-amount-h"></p>
+          <p class="error-text" id="fa-amount-e" role="alert" hidden></p>
+        </div>
+        <div class="field" id="fa-reason-f">
+          <label class="label" for="fa-reason">Lý do<span class="req" aria-hidden="true">*</span></label>
+          <textarea class="textarea" id="fa-reason" placeholder="Ví dụ: Bổ sung theo quyết định của Ban giám hiệu số 12/QĐ" aria-describedby="fa-reason-e"></textarea>
+          <p class="error-text" id="fa-reason-e" role="alert" hidden><span data-icon="alert-triangle"></span>Cần nhập lý do. Lý do được ghi vào bảng cấp quỹ và audit.</p>
+        </div>
+        <div class="card card--box stack stack--sm" id="fa-preview"></div>
+        <div class="modal__foot"><button type="button" class="btn btn--outline" data-close-modal>Hủy</button><button type="submit" class="btn" id="fa-submit"></button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Mở năm học mới -->
+  <div class="overlay" id="m-year" role="dialog" aria-modal="true" aria-labelledby="m-year-t" hidden>
+    <div class="modal modal--lg">
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-year-t">Mở năm học mới</h2><p class="modal__desc" id="m-year-d"></p></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <div class="stack">
+        <div class="field">
+          <label class="label" for="y-label">Năm học mới</label>
+          <input class="input" id="y-label" readonly style="max-width:280px">
+          <p class="hint">Quỹ năm mới bắt đầu với số cấp 0 ₫. Finance Officer hoặc Workspace Admin cấp quỹ sau khi mở.</p>
+        </div>
+        <div>
+          <p class="label" style="margin-bottom:8px">Điều kiện khóa quỹ cũ</p>
+          <ul class="list year-list" id="y-events"></ul>
+          <p class="hint" style="margin-top:8px">Chuyển Event sang năm sau chưa được chốt, nên ở đây không có thao tác chuyển Event. Event được chuyển năm bằng quyết định riêng cần được đóng tài chính trước.</p>
+        </div>
+        <label class="choice" id="y-confirm-wrap"><input type="checkbox" id="y-confirm"><span>Tôi xác nhận khóa ghi quỹ năm <strong id="y-old"></strong>. Sau khi khóa, quỹ cũ chỉ đọc, không cấp thêm, không giảm, không cấp hạn mức mới.</span></label>
+        <div class="demo-sim">
+          <span class="demo-sim__label"><span data-icon="info" data-icon-class="icon--sm"></span>Mô phỏng (chỉ có trong demo)</span>
+          <label class="choice"><input type="checkbox" id="sim-closed">Giả lập mọi Event của năm đã đóng tài chính</label>
+        </div>
+        <p class="hint" id="y-reason" role="status"></p>
+      </div>
+      <div class="modal__foot">
+        <button type="button" class="btn btn--outline" data-close-modal>Hủy</button>
+        <button type="button" class="btn btn--danger" id="y-submit"><span data-icon="lock"></span>Khóa năm cũ và mở năm mới</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+      var CLOSED = 'closed_financial';
+      var PILLS = [['Tất cả', '', true], ['Chưa đóng tài chính', 'open'], ['Đã đóng tài chính', 'closed']];
+      var sim = { allClosed: false };
+      var mode = 'add', table = null, newYear = null;
+
+      function nowIso() { var d = new Date(); return D.TODAY + 'T' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+      function fmtNum(n) { return n === null || isNaN(n) ? '' : String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+      function parseAmount(v) { var s = String(v).replace(/\D/g, ''); return s === '' ? null : parseInt(s, 10); }
+      function locked() { return D.fund.status === 'locked'; }
+      function fundEvents() { return D.events.filter(function (e) { return e.fundSource === 'fund'; }); }
+      function nextYearLabel() { var y = parseInt(D.fund.academicYear, 10); return (y + 1) + '–' + (y + 2); }
+      function openEventsOfYear() { return sim.allClosed ? [] : D.events.filter(function (e) { return e.phase !== CLOSED; }); }
+      function roleLabel(pid) { var p = D.person(pid), r = p && D.byId(D.roles, p.wsRoles[0]); return r ? r.label : ''; }
+
+      // ---------------- Summary blocks (FR-25) ----------------
+      function stat(icon, tone, label, value, sub) {
+        return '<div class="stat"><span class="stat__icon' + (tone ? ' stat__icon--' + tone : '') + '"><span data-icon="' + icon + '"></span></span><span style="min-width:0">' +
+          '<span class="stat__label" style="display:block">' + label + '</span><span class="stat__value stat__value--money" style="display:block">' + value + '</span>' +
+          (sub ? '<span class="stat__sub" style="display:block">' + sub + '</span>' : '') + '</span></div>';
+      }
+      function renderSummary() {
+        var f = D.fundSummary(), adds = D.fund.adjustments;
+        $('#subtitle').textContent = D.workspace.name + ' · Quỹ sự kiện năm học ' + D.fund.academicYear + (locked() ? ' · chỉ đọc' : '');
+        $('#fund-meta').innerHTML =
+          '<div class="fund-meta__item"><dt>Năm học</dt><dd>' + esc(D.fund.academicYear) + '</dd></div>' +
+          '<div class="fund-meta__item"><dt>Tiền tệ</dt><dd>' + esc(D.fund.currency) + '</dd></div>' +
+          '<div class="fund-meta__item"><dt>Trạng thái</dt><dd>' + (locked() ? '<span class="badge badge--muted">Đã khóa, chỉ đọc</span>' : '<span class="badge badge--success">Đang mở</span>') + '</dd></div>';
+        $('#stats').innerHTML =
+          stat('banknote', '', 'Số cấp', D.fmtMoney(f.granted), adds.length + ' lần cấp hoặc điều chỉnh') +
+          stat('calendar-days', 'blue', 'Đã phân bổ', D.fmtMoney(f.allocated), 'Hạn mức còn hiệu lực của ' + fundEvents().length + ' Event') +
+          stat('shopping-cart', 'yellow', 'Đã chi', D.fmtMoney(f.spent), 'Expense đã ghi, không gồm nháp') +
+          stat('wallet', 'green', 'Còn phân bổ được', D.fmtMoney(f.remaining), 'Số cấp trừ đã phân bổ');
+        var pct = f.granted ? Math.round(f.allocated / f.granted * 100) : 0;
+        $('#alloc-label').textContent = 'Đã phân bổ ' + D.fmtMoney(f.allocated) + ' trên số cấp ' + D.fmtMoney(f.granted);
+        $('#alloc-pct').textContent = pct + '%';
+        $('#alloc-bar').style.width = Math.min(100, pct) + '%';
+      }
+
+      // ---------------- Allocation table ----------------
+      function renderAllocation() {
+        var list = fundEvents().slice().sort(function (a, b) { return a.start > b.start ? -1 : 1; });
+        var tot = { lim: 0, spent: 0, avail: 0 };
+        $('#alloc-pills').innerHTML = PILLS.map(function (p) {
+          var n = list.filter(function (e) { return !p[1] || (p[1] === 'closed') === (e.phase === CLOSED); }).length;
+          return '<button type="button" class="pill' + (p[2] ? ' is-active' : '') + '" data-value="' + p[1] + '"' + (p[2] ? ' data-default' : '') + ' aria-pressed="' + !!p[2] + '">' + p[0] + '<span class="pill__count">' + n + '</span></button>';
+        }).join('');
+        $('#alloc-rows').innerHTML = list.map(function (e) {
+          var fin = D.eventFinance(e), closed = e.phase === CLOSED, lim = D.effectiveAllocation(e), avail = lim - fin.expense;
+          tot.lim += lim; tot.spent += fin.expense; tot.avail += avail;
+          var change = D.fund.allocationChanges.filter(function (c) { return c.eventId === e.id; }).pop();
+          return '<tr data-row tabindex="0" class="is-clickable' + (closed ? ' is-muted' : '') + '" data-href="s14-event-budget.html?event=' + e.id + '" data-f-closed="' + (closed ? 'closed' : 'open') + '">' +
+            '<td><div class="cell-title">' + esc(e.name) + '</div><div class="cell-sub">' + e.code + ' · ' + D.status.phase[e.phase].label + '</div></td>' +
+            '<td>' + esc(D.unit(e.unitId).name) + '</td>' +
+            '<td class="num">' + D.fmtMoney(lim) + (closed && e.allocation !== lim ? '<div class="cell-sub">Trả về quỹ ' + D.fmtMoney(e.allocation - lim) + '</div>' : '') +
+              (change ? '<div class="cell-sub">Trước ' + D.fmtMoney(change.from) + '</div>' : '') + '</td>' +
+            '<td class="num">' + D.fmtMoney(fin.expense) + (fin.draftCount ? '<div class="cell-sub">' + 'Nháp ' + D.fmtMoney(fin.draft) + ', chưa tính</div>' : '') + '</td>' +
+            '<td class="num">' + D.fmtMoney(avail) + '</td>' +
+            '<td>' + (closed ? '<span class="badge badge--muted">Đã đóng</span><div class="cell-sub">' + D.fmtDate(e.closing.financialClosedAt) + '</div>' : '<span class="badge badge--pending">Chưa đóng</span>') + '</td></tr>';
+        }).join('');
+        $('#alloc-total').innerHTML = '<td colspan="2">Tổng ' + list.length + ' Event dùng quỹ trường</td><td class="num">' + D.fmtMoney(tot.lim) + '</td><td class="num">' + D.fmtMoney(tot.spent) + '</td><td class="num">' + D.fmtMoney(tot.avail) + '</td><td></td>';
+        var self = D.events.filter(function (e) { return e.fundSource === 'self'; }).length;
+        $('#alloc-note').textContent = 'Tổng hạn mức khớp ô Đã phân bổ. Available = hạn mức trừ expense đã ghi.' + (self ? ' ' + self + ' Event tự túc không dùng quỹ trường nên không nằm trong bảng.' : '');
+        if (!table) table = UI.bindTable('#alloc-scope', { pageSize: 8, emptyText: 'Chưa có Event nào dùng quỹ trường.' });
+        else table.refresh();
+      }
+
+      // ---------------- Adjustments table ----------------
+      function renderAdjustments() {
+        var rows = D.fund.adjustments.slice().sort(function (a, b) { return a.at > b.at ? -1 : 1; });
+        $('#adj-rows').innerHTML = rows.length ? rows.map(function (a) {
+          var add = a.amount >= 0;
+          return '<tr><td class="nowrap">' + D.fmtDateTime(a.at) + '</td>' +
+            '<td class="num"><span class="chip" style="margin-right:8px">' + (add ? 'Cấp thêm' : 'Giảm quỹ') + '</span>' + (add ? '+' : '') + D.fmtMoney(a.amount) + '</td>' +
+            '<td>' + esc(a.reason) + '</td>' +
+            '<td>' + D.personChip(a.by, { sub: roleLabel(a.by) }) + '</td></tr>';
+        }).join('') : '<tr class="table-empty"><td colspan="4">Chưa có lần cấp quỹ nào.</td></tr>';
+      }
+
+      // ---------------- Banners + action availability ----------------
+      function renderActions(ctx) {
+        var f = D.fundSummary(), out = [];
+        if (ctx.role === 'orgowner') out.push('<div class="alert alert--info"><span data-icon="info"></span><span>Org Owner xem quỹ. Cấp thêm, giảm quỹ và mở năm học mới do Finance Officer hoặc Workspace Admin thực hiện.</span></div>');
+        if (locked()) out.push('<div class="alert"><span data-icon="lock"></span><div><p class="alert__title">Quỹ năm ' + esc(D.fund.academicYear) + ' đã khóa ghi</p><p>' + (newYear ? 'Năm học ' + esc(newYear) + ' đang mở với quỹ 0 ₫. ' : '') + 'Số liệu năm cũ giữ nguyên để tra cứu và audit.</p></div></div>');
+        $('#banners').innerHTML = out.join('');
+        var add = $('#btn-add'), red = $('#btn-reduce'), yr = $('#btn-year');
+        UI.setDisabled(add, locked() ? 'Quỹ năm ' + D.fund.academicYear + ' đã khóa, chỉ đọc.' : null);
+        UI.setDisabled(red, locked() ? 'Quỹ năm ' + D.fund.academicYear + ' đã khóa, chỉ đọc.' : f.remaining <= 0 ? 'Không còn phần chưa phân bổ để giảm. Giảm hạn mức Event trước.' : null);
+        UI.setDisabled(yr, locked() ? 'Năm học mới đã được mở.' : ctx.role !== 'admin' ? 'Chỉ Workspace Admin xác nhận khóa năm và mở năm học mới.' : null);
+      }
+
+      UI.render(function (ctx) {
+        renderSummary(); renderAllocation(); renderAdjustments(); renderActions(ctx);
+        if (!D.fund.adjustments.length && UI.getState() === 'data') UI.setState('empty');
+      });
+      function rerender() {
+        var ctx = { role: document.body.dataset.role, user: D.currentUser() };
+        renderSummary(); renderAllocation(); renderAdjustments(); renderActions(ctx); UI.refresh();
+      }
+
+      // ---------------- Cấp thêm / Giảm quỹ (FR-26) ----------------
+      function openAdjust(m) {
+        mode = m;
+        var f = D.fundSummary(), add = m === 'add';
+        $('#m-adjust-t').textContent = add ? 'Cấp thêm quỹ' : 'Giảm quỹ';
+        $('#m-adjust-d').textContent = 'Quỹ năm học ' + D.fund.academicYear + '. Thay đổi ghi vào bảng cấp quỹ và audit.';
+        $('#fa-amount-h').textContent = add ? 'Số tiền cộng vào số cấp.' : 'Giảm tối đa ' + D.fmtMoney(f.remaining) + ' để số cấp không nhỏ hơn phần đã phân bổ (' + D.fmtMoney(f.allocated) + ').';
+        $('#fa-submit').textContent = add ? 'Cấp thêm' : 'Giảm quỹ';
+        $('#fa-submit').className = add ? 'btn' : 'btn btn--danger';
+        $('#fa-amount').value = ''; $('#fa-reason').value = '';
+        setError('fa-amount', null); setError('fa-reason', false);
+        preview();
+        UI.openModal('m-adjust');
+      }
+      function setError(id, msg) {
+        var f = $('#' + id + '-f'), e = $('#' + id + '-e'), on = !!msg;
+        f.classList.toggle('has-error', on); $('#' + id).setAttribute('aria-invalid', String(on)); e.hidden = !on;
+        if (typeof msg === 'string') e.innerHTML = UI.icon('alert-triangle') + esc(msg);
+      }
+      function amountError(n) {
+        var f = D.fundSummary();
+        if (n === null || n <= 0) return 'Nhập số tiền lớn hơn 0 ₫.';
+        if (mode === 'reduce' && n > f.remaining) return 'Không giảm được: số cấp sẽ còn ' + D.fmtMoney(f.granted - n) + ', nhỏ hơn đã phân bổ ' + D.fmtMoney(f.allocated) + '. Giảm tối đa ' + D.fmtMoney(f.remaining) + ', hoặc giảm hạn mức Event trước.';
+        return null;
+      }
+      function preview() {
+        var f = D.fundSummary(), n = parseAmount($('#fa-amount').value) || 0, sign = mode === 'add' ? 1 : -1;
+        var g = f.granted + sign * n;
+        $('#fa-preview').innerHTML =
+          '<div class="preview-line"><span class="muted">Số cấp</span><span class="num">' + D.fmtMoney(f.granted) + ' → <strong>' + D.fmtMoney(g) + '</strong></span></div>' +
+          '<div class="preview-line"><span class="muted">Đã phân bổ</span><span class="num">' + D.fmtMoney(f.allocated) + '</span></div>' +
+          '<div class="preview-line"><span class="muted">Còn phân bổ được</span><span class="num">' + D.fmtMoney(f.remaining) + ' → <strong>' + D.fmtMoney(g - f.allocated) + '</strong></span></div>';
+      }
+      $('#fa-amount').addEventListener('input', function () { preview(); if ($('#fa-amount-f').classList.contains('has-error')) setError('fa-amount', amountError(parseAmount(this.value))); });
+      $('#fa-amount').addEventListener('blur', function () { this.value = fmtNum(parseAmount(this.value)); });
+      $('#fa-reason').addEventListener('input', function () { if (this.value.trim()) setError('fa-reason', false); });
+      $('#f-adjust').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var n = parseAmount($('#fa-amount').value), reason = $('#fa-reason').value.trim(), err = amountError(n);
+        setError('fa-amount', err); setError('fa-reason', reason ? false : true);
+        if (err) { $('#fa-amount').focus(); return; }
+        if (!reason) { $('#fa-reason').focus(); return; }
+        var btn = $('#fa-submit'), amount = mode === 'add' ? n : -n, at = nowIso(), actor = D.currentUser().id;
+        UI.setLoading(btn, true);
+        setTimeout(function () {
+          UI.setLoading(btn, false);
+          D.fund.adjustments.push({ id: 'fa-' + Date.now(), at: at, amount: amount, reason: reason, by: actor });
+          D.audit.unshift({ id: 'au-' + Date.now(), at: at, actorId: actor, action: 'fund.adjust', target: D.fund.id, version: null, detail: (amount > 0 ? 'Cấp thêm ' : 'Giảm quỹ ') + D.fmtMoney(Math.abs(amount)), reason: reason, money: true });
+          UI.closeModal('m-adjust');
+          if (UI.getState() === 'empty') UI.setState('data');
+          rerender(); UI.renderChrome();
+          UI.toast((amount > 0 ? 'Đã cấp thêm ' : 'Đã giảm quỹ ') + D.fmtMoney(Math.abs(amount)) + '. Còn phân bổ được ' + D.fmtMoney(D.fundSummary().remaining) + '.', 'success');
+        }, 500);
+      });
+
+      // ---------------- Mở năm học mới ----------------
+      function renderYear() {
+        var open = openEventsOfYear(), ok = !open.length, confirmed = $('#y-confirm').checked;
+        $('#y-label').value = nextYearLabel();
+        $('#y-old').textContent = D.fund.academicYear;
+        $('#m-year-d').textContent = 'Quỹ năm ' + D.fund.academicYear + ' chuyển sang chỉ đọc khi mọi Event của năm đã đóng tài chính và Workspace Admin xác nhận khóa năm.';
+        $('#y-events').innerHTML = ok
+          ? '<li class="list__item"><span data-icon="circle-check"></span><span class="list__main"><span class="list__title" style="display:block">Mọi Event của năm ' + esc(D.fund.academicYear) + ' đã đóng tài chính</span><span class="list__meta">Có thể khóa quỹ cũ.</span></span></li>'
+          : '<li class="alert alert--warning" style="margin-bottom:8px"><span data-icon="alert-triangle"></span><span>Còn ' + open.length + ' Event chưa đóng tài chính. Quỹ cũ chưa khóa được.</span></li>' +
+            open.map(function (e) {
+              return '<li><a class="list__item" href="s19-event-closing.html?event=' + e.id + '"><span class="list__main"><span class="list__title" style="display:block">' + esc(e.name) + '</span><span class="list__meta">' + e.code + ' · ' + esc(D.unit(e.unitId).name) + '</span></span>' + D.badge('phase', e.phase, 'badge--sm') + '<span class="text-xs muted nowrap">Mở đóng sự kiện</span><span data-icon="chevron-right" class="muted"></span></a></li>';
+            }).join('');
+        $('#y-confirm').disabled = !ok;
+        if (!ok) $('#y-confirm').checked = false;
+        var reason = !ok ? 'Còn ' + open.length + ' Event chưa đóng tài chính.' : !confirmed ? 'Đánh dấu ô xác nhận khóa năm trước.' : null;
+        UI.setDisabled($('#y-submit'), reason);
+        $('#y-reason').textContent = reason || '';
+        UI.refresh($('#m-year'));
+      }
+      $('#y-confirm').addEventListener('change', renderYear);
+      $('#sim-closed').addEventListener('change', function () { sim.allClosed = this.checked; renderYear(); });
+      $('#y-submit').addEventListener('click', function () {
+        if (openEventsOfYear().length || !$('#y-confirm').checked) return;
+        var old = D.fund.academicYear, label = nextYearLabel(), at = nowIso(), btn = this;
+        UI.setLoading(btn, true);
+        setTimeout(function () {
+          UI.setLoading(btn, false);
+          D.fund.status = 'locked';
+          D.academicYears.forEach(function (y) { if (y.label === old) y.status = 'locked'; });
+          D.academicYears.push({ id: 'ay-' + parseInt(label, 10), label: label, status: 'open' });
+          newYear = label;
+          D.audit.unshift({ id: 'au-' + Date.now(), at: at, actorId: D.currentUser().id, action: 'fund.lock_year', target: D.fund.id, version: null, detail: 'Khóa quỹ năm ' + old + ', mở năm học ' + label, money: true });
+          UI.closeModal('m-year'); rerender();
+          UI.toast('Đã khóa quỹ năm ' + old + ' và mở năm học ' + label + '.', 'success');
+        }, 600);
+      });
+
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest('#btn-add, #btn-reduce, #btn-year, [data-open-adjust]');
+        if (!t || t.disabled) return;
+        if (t.id === 'btn-add' || t.dataset.openAdjust) openAdjust('add');
+        else if (t.id === 'btn-reduce') openAdjust('reduce');
+        else { $('#y-confirm').checked = false; renderYear(); UI.openModal('m-year'); }
+      });
+    })();
+  </script>
+</body>
+</html>

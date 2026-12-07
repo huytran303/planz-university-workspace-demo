@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tổng quan · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body data-screen="s01">
+
+  <div class="page" data-state-root data-skeleton="cards">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="home"></span>
+        <div>
+          <h1 class="page-title" id="title"></h1>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+      <div class="page-header__actions">
+        <a class="btn btn--outline" href="s04-approvals.html" id="btn-approvals"><span data-icon="badge-check"></span>Mở hàng đợi phê duyệt</a>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack">
+      <div id="warnings" class="stack stack--sm"></div>
+      <section aria-label="Việc theo vai trò"><div class="grid grid--4" id="cards"></div></section>
+
+      <div class="grid grid--2">
+        <section class="card" aria-labelledby="due-h">
+          <div class="card__head">
+            <h2 class="card__title" id="due-h"><span data-icon="list-checks"></span>Việc đến hạn trong 7 ngày</h2>
+            <a class="link text-sm" href="s02-my-work.html">Việc của tôi</a>
+          </div>
+          <ul class="list" id="due"></ul>
+        </section>
+        <section class="card" aria-labelledby="appr-h">
+          <div class="card__head">
+            <h2 class="card__title" id="appr-h"><span data-icon="badge-check"></span>Yêu cầu chờ bạn duyệt</h2>
+            <a class="link text-sm" href="s04-approvals.html">Phê duyệt</a>
+          </div>
+          <ul class="list" id="approvals"></ul>
+          <p class="hint" style="margin-top:8px">Mở yêu cầu để duyệt đúng phiên bản. Tổng quan không duyệt trực tiếp.</p>
+        </section>
+      </div>
+
+      <section class="card" aria-labelledby="ev-h">
+        <div class="card__head">
+          <h2 class="card__title" id="ev-h"><span data-icon="calendar-days"></span>Event đang chạy</h2>
+          <span class="card__subtitle">Giai đoạn Lập kế hoạch, Sẵn sàng, Đang diễn ra</span>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th scope="col" class="col-title">Event</th><th scope="col">Đơn vị</th><th scope="col">Giai đoạn</th><th scope="col">Ngày diễn ra</th><th scope="col">Owner</th><th scope="col">Việc mở</th></tr></thead>
+            <tbody id="events"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="graduation-cap"></span></div>
+        <p class="state-block__title">Workspace chưa có hoạt động trong năm học này</p>
+        <p class="state-block__text">Khi đơn vị gửi yêu cầu và Event được cấp, việc cần xử lý theo vai trò của bạn sẽ hiện ở đây.</p>
+        <a class="btn" href="s08-request-form.html" data-roles="requester eventowner coordinator"><span data-icon="plus"></span>Tạo yêu cầu</a>
+        <a class="btn" href="s05-units.html" data-roles="admin orgowner"><span data-icon="building"></span>Thiết lập đơn vị</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+      var RUNNING = ['planning', 'ready', 'live'];
+
+      function myTasks(user) {
+        return D.tasks.filter(function (t) { return t.assigneeId === user.id && t.status !== 'done' && t.due && D.daysFromToday(t.due) <= 7; })
+          .sort(function (a, b) { return a.due > b.due ? 1 : -1; });
+      }
+      function dueLabel(iso) {
+        var d = D.daysFromToday(iso);
+        if (d < 0) return '<span class="badge badge--danger badge--sm">Quá hạn ' + (-d) + ' ngày</span>';
+        if (d === 0) return '<span class="badge badge--warning badge--sm">Hôm nay</span>';
+        return '<span class="text-xs muted nowrap">Còn ' + d + ' ngày · ' + D.fmtDate(iso) + '</span>';
+      }
+      function openRequests(list) { return list.filter(function (r) { return ['draft', 'submitted', 'in_review', 'approved'].indexOf(r.status) !== -1; }); }
+      function gatePending(key) { return D.requests.filter(function (r) { return D.pendingGates(r).some(function (g) { return g.key === key; }); }); }
+
+      // stat(icon, tone, label, value, sub, href, money)
+      function stat(o) {
+        return '<a class="stat" href="' + o.href + '"><span class="stat__icon' + (o.tone ? ' stat__icon--' + o.tone : '') + '"><span data-icon="' + o.icon + '"></span></span>' +
+          '<span style="min-width:0"><span class="stat__label" style="display:block">' + o.label + '</span><span class="stat__value' + (o.money ? ' stat__value--money' : '') + '" style="display:block">' + o.value + '</span>' +
+          (o.sub ? '<span class="stat__sub" style="display:block">' + o.sub + '</span>' : '') + '</span></a>';
+      }
+
+      // Role-based card row (S01 "Thẻ theo vai trò"). Money cards only for roles with Finance rights.
+      function cardsFor(ctx) {
+        var r = ctx.role, u = ctx.user, events = D.visibleEvents(), fund = D.fundSummary(), plan = D.planSummary();
+        var mineOpen = openRequests(D.requests.filter(function (x) { return x.requesterId === u.id; }));
+        var tasks = myTasks(u), overdue = tasks.filter(function (t) { return D.daysFromToday(t.due) < 0; }).length;
+        var soon = events.filter(function (e) { var d = D.daysFromToday(e.start); return e.phase === 'live' || (d >= 0 && d <= 14); });
+        var noOwner = events.filter(function (e) { return !e.ownerId && e.phase !== 'closed_financial'; });
+        var waitGrant = D.requests.filter(function (x) { return x.status === 'approved' && !x.eventId; });
+        var running = events.filter(function (e) { return RUNNING.indexOf(e.phase) !== -1; });
+        var c = {
+          coord: stat({ icon: 'badge-check', label: 'Yêu cầu chờ điều phối', value: gatePending('coord').length, sub: 'Cổng Điều phối đang mở', href: 's04-approvals.html' }),
+          grant: stat({ icon: 'calendar-days', tone: 'green', label: 'Đã duyệt, chờ cấp Event', value: waitGrant.length, sub: waitGrant.length ? waitGrant[0].name : 'Không có yêu cầu chờ cấp', href: waitGrant.length ? 's09-request-detail.html?id=' + waitGrant[0].id : 's07-requests.html' }),
+          noOwner: stat({ icon: 'user', tone: 'violet', label: 'Event chưa có Owner', value: noOwner.length, sub: noOwner.length ? 'Cần chỉ định Owner' : 'Mọi Event đều có Owner', href: 's10-events.html' }),
+          soon: stat({ icon: 'calendar', tone: 'blue', label: 'Event diễn ra trong 14 ngày', value: soon.length, sub: soon.map(function (e) { return e.name; }).slice(0, 1).join('') || 'Không có Event sắp diễn ra', href: 's03-calendar.html' }),
+          unitGate: stat({ icon: 'building', label: 'Yêu cầu đơn vị chờ xác nhận', value: D.approvalsFor(r).filter(function (a) { return a.gate.key === 'unit'; }).length, sub: 'Đơn vị bạn cố vấn: ' + u.unitIds.length, href: 's04-approvals.html' }),
+          unitEvents: stat({ icon: 'calendar-days', tone: 'blue', label: 'Event của đơn vị đang chạy', value: running.length, sub: 'Lập kế hoạch, Sẵn sàng, Đang diễn ra', href: 's10-events.html' }),
+          fundGate: stat({ icon: 'wallet', label: 'Yêu cầu chờ duyệt quỹ', value: gatePending('fund').length, sub: 'Cổng Quỹ đang mở', href: 's04-approvals.html' }),
+          draftExp: stat({ icon: 'banknote', tone: 'yellow', label: 'Event có expense nháp', value: D.events.filter(function (e) { return D.eventFinance(e).draftCount > 0; }).length, sub: 'Cần ghi hoặc hủy trước khi đóng tài chính', href: 's20-fund.html' }),
+          fundLeft: stat({ icon: 'wallet', tone: 'green', label: 'Quỹ còn phân bổ được', value: D.fmtMoney(fund.remaining), money: true, sub: 'Trên số cấp ' + D.fmtMoney(fund.granted), href: 's20-fund.html' }),
+          venueGate: stat({ icon: 'map-pin', label: 'Yêu cầu đang chờ chỗ', value: gatePending('facility').length, sub: 'Cổng Cơ sở đang mở', href: 's04-approvals.html' }),
+          bookingDraft: stat({ icon: 'calendar-clock', tone: 'blue', label: 'Đặt chỗ nháp chờ xác nhận', value: D.bookings.filter(function (b) { return b.status === 'draft'; }).length, sub: 'Lịch đặt chỗ', href: 's26-bookings.html' }),
+          myReq: stat({ icon: 'file-text', label: 'Yêu cầu của tôi đang mở', value: mineOpen.length, sub: mineOpen.length ? mineOpen.map(function (x) { return D.status.request[x.status].label; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', ') : 'Không có yêu cầu đang mở', href: 's07-requests.html' }),
+          myTasks: stat({ icon: 'list-checks', tone: overdue ? 'yellow' : 'green', label: 'Task đến hạn trong 7 ngày', value: tasks.length, sub: overdue ? overdue + ' việc đã quá hạn' : 'Không có việc quá hạn', href: 's02-my-work.html' }),
+          myEvents: stat({ icon: 'calendar-days', tone: 'blue', label: r === 'member' ? 'Event tôi tham gia' : 'Event tôi phụ trách', value: running.filter(function (e) { return r === 'member' || e.ownerId === u.id; }).length, sub: 'Đang chạy', href: 's10-events.html' }),
+          openAll: stat({ icon: 'file-text', label: 'Yêu cầu đang mở', value: openRequests(D.requests).filter(function (x) { return x.status !== 'draft'; }).length, sub: 'Toàn workspace', href: 's07-requests.html' }),
+          running: stat({ icon: 'calendar-days', tone: 'blue', label: 'Event đang chạy', value: running.length, sub: 'Lập kế hoạch, Sẵn sàng, Đang diễn ra', href: 's10-events.html' }),
+          quota: stat({ icon: 'package', tone: 'violet', label: 'Quota Event còn lại', value: plan.remaining + '/' + plan.quota, sub: 'Gói hết hạn ' + D.fmtDate(D.plan.expiresAt), href: 's24-plan.html' })
+        };
+        return ({
+          orgowner: [c.openAll, c.running, c.quota, c.fundLeft],
+          admin: [c.coord, c.grant, c.noOwner, c.soon],
+          coordinator: [c.coord, c.grant, c.noOwner, c.soon],
+          advisor: [c.unitGate, c.unitEvents],
+          finance: [c.fundGate, c.draftExp, c.fundLeft],
+          facilities: [c.venueGate, c.bookingDraft],
+          requester: [c.myReq, c.myTasks],
+          eventowner: [c.myReq, c.myTasks, c.myEvents],
+          member: [c.myTasks, c.myEvents]
+        })[r] || [c.openAll, c.running];
+      }
+
+      function warnings(ctx) {
+        if (ctx.role !== 'orgowner') return '';
+        var owners = D.people.filter(function (p) { return p.wsRoles.indexOf('orgowner') !== -1; }).length, out = '';
+        if (owners <= 1) out += '<div class="alert alert--warning"><span data-icon="alert-triangle"></span><div><p class="alert__title">Tổ chức chỉ còn một Org Owner</p><p>Nếu tài khoản này mất quyền truy cập, không ai giữ được tổ chức. Nên mời thêm một Org Owner.</p></div><div class="alert__actions"><a class="btn btn--sm btn--outline" href="s21-members.html">Mời thành viên</a></div></div>';
+        if (D.planSummary().expiresInDays <= 30) out += '<div class="alert alert--warning"><span data-icon="clock"></span><div><p class="alert__title">Gói Planz sắp hết hạn</p><p>Hết hạn ngày ' + D.fmtDate(D.plan.expiresAt) + '. Gói không tự gia hạn.</p></div><div class="alert__actions"><a class="btn btn--sm btn--outline" href="s24-plan.html">Xem gói</a></div></div>';
+        return out;
+      }
+
+      UI.render(function (ctx) {
+        var role = D.byId(D.roles, ctx.role);
+        $('#title').textContent = D.workspace.name + ' · Năm học ' + D.workspace.academicYear;
+        $('#subtitle').textContent = 'Xin chào ' + ctx.user.name + '. Đây là việc cần xử lý với vai trò ' + role.label + ', hôm nay ' + D.fmtDate(D.TODAY) + '.';
+        $('#warnings').innerHTML = warnings(ctx);
+
+        var cards = cardsFor(ctx);
+        $('#cards').className = 'grid grid--' + Math.min(4, Math.max(2, cards.length));
+        $('#cards').innerHTML = cards.join('');
+
+        var tasks = myTasks(ctx.user);
+        $('#due').innerHTML = tasks.length ? tasks.map(function (t) {
+          var ev = D.event(t.eventId);
+          return '<li><a class="list__item" href="s12-event-tasks.html?event=' + ev.id + '"><span class="list__main"><span class="list__title" style="display:block">' + esc(t.name) + '</span><span class="list__meta">' + esc(ev.name) + '</span></span>' + D.badge('task', t.status, 'badge--sm') + dueLabel(t.due) + '</a></li>';
+        }).join('') : '<li class="empty-inline">Không có việc nào được giao cho bạn đến hạn trong 7 ngày tới.</li>';
+
+        var appr = D.approvalsFor(ctx.role);
+        $('#btn-approvals').hidden = !appr.length;
+        $('#approvals').innerHTML = appr.length ? appr.map(function (a) {
+          var rq = a.request;
+          return '<li><a class="list__item" href="s09-request-detail.html?id=' + rq.id + '"><span class="chip">Cổng ' + D.labels.gate[a.gate.key] + '</span><span class="list__main"><span class="list__title" style="display:block">' + esc(rq.name) + '</span><span class="list__meta">' + esc(D.unit(rq.unitId).name) + ' · phiên bản ' + rq.version + ' · gửi ' + D.fmtDateTime(rq.versions[rq.versions.length - 1].at) + '</span></span><span data-icon="chevron-right" class="muted"></span></a></li>';
+        }).join('') : '<li class="empty-inline">Không còn yêu cầu chờ bạn.</li>';
+
+        var running = D.visibleEvents().filter(function (e) { return RUNNING.indexOf(e.phase) !== -1; }).sort(function (a, b) { return a.start > b.start ? 1 : -1; });
+        $('#events').innerHTML = running.length ? running.map(function (e) {
+          var open = D.tasks.filter(function (t) { return t.eventId === e.id && t.status !== 'done'; }).length;
+          return '<tr class="is-clickable" tabindex="0" data-href="s11-event-overview.html?event=' + e.id + '"><td><div class="cell-title">' + esc(e.name) + '</div><div class="cell-sub">' + e.code + '</div></td><td>' + esc(D.unit(e.unitId).name) + '</td><td>' + D.badge('phase', e.phase) + '</td><td>' + D.fmtRange(e.start, e.end) + '</td><td>' + D.personChip(e.ownerId) + '</td><td class="num">' + open + '</td></tr>';
+        }).join('') : '<tr class="table-empty"><td colspan="6">Không có Event đang chạy mà bạn được xem.</td></tr>';
+      });
+    })();
+  </script>
+</body>
+</html>

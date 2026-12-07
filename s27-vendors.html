@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nhà cung cấp · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body data-screen="s27">
+
+  <div class="page" data-state-root data-skeleton="table">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="truck"></span>
+        <div>
+          <h1 class="page-title">Nhà cung cấp</h1>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+      <div class="page-header__actions">
+        <button type="button" class="btn" id="btn-create" data-roles="coordinator facilities finance"><span data-icon="plus"></span>Thêm nhà cung cấp</button>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack" id="scope">
+      <div class="alert" data-hide-roles="coordinator facilities finance"><span data-icon="info"></span><span>Bạn đang xem danh sách. Coordinator, Facilities và Finance Officer thêm, sửa hoặc ngừng nhà cung cấp.</span></div>
+      <div class="toolbar">
+        <div class="toolbar__filters">
+          <div class="toolbar__filters" data-filter="status" role="group" aria-label="Lọc theo trạng thái" id="status-pills"></div>
+          <label class="sr-only" for="f-service">Loại dịch vụ</label>
+          <select class="pill" id="f-service" data-filter="service"></select>
+        </div>
+        <label class="search"><span class="sr-only">Tìm nhà cung cấp</span><span data-icon="search"></span><input type="search" data-search placeholder="Tìm theo tên hoặc người liên hệ"></label>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr>
+            <th scope="col" class="col-title">Nhà cung cấp</th><th scope="col">Loại dịch vụ</th><th scope="col">Người liên hệ</th>
+            <th scope="col">Email, điện thoại</th><th scope="col">Trạng thái</th><th scope="col">Đề nghị mua</th>
+            <th scope="col" data-roles="coordinator facilities finance"><span class="sr-only">Thao tác</span></th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="table-foot">
+        <p class="text-xs muted">Nhà cung cấp ngừng không chọn được cho đề nghị mua mới. Đề nghị cũ vẫn xem được.</p>
+        <div data-pagination></div>
+      </div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="truck"></span></div>
+        <p class="state-block__title">Chưa có nhà cung cấp nào</p>
+        <p class="state-block__text">Lưu nhà cung cấp ngoài trường để thành viên Event chọn khi lập đề nghị mua.</p>
+        <button type="button" class="btn" id="btn-create-empty" data-roles="coordinator facilities finance"><span data-icon="plus"></span>Thêm nhà cung cấp</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="m-vendor" role="dialog" aria-modal="true" aria-labelledby="m-vendor-t" hidden>
+    <div class="modal">
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-vendor-t">Thêm nhà cung cấp</h2><p class="modal__desc">Cần ít nhất một cách liên hệ: email hoặc điện thoại.</p></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <form class="form" id="f-vendor" novalidate>
+        <div class="form-grid">
+          <div class="field span-2" id="fld-name"><label class="label" for="vd-name">Tên nhà cung cấp<span class="req" aria-hidden="true">*</span></label><input class="input" id="vd-name" placeholder="Ví dụ: Âm thanh ánh sáng Bình Minh" aria-describedby="vd-name-e"><p class="error-text" id="vd-name-e" role="alert" hidden></p></div>
+          <div class="field" id="fld-service"><label class="label" for="vd-service">Loại dịch vụ<span class="req" aria-hidden="true">*</span></label><input class="input" id="vd-service" list="services" placeholder="Ví dụ: In ấn" aria-describedby="vd-service-e"><datalist id="services"></datalist><p class="error-text" id="vd-service-e" role="alert" hidden></p></div>
+          <div class="field" id="fld-contact"><label class="label" for="vd-contact">Người liên hệ<span class="req" aria-hidden="true">*</span></label><input class="input" id="vd-contact" aria-describedby="vd-contact-e"><p class="error-text" id="vd-contact-e" role="alert" hidden></p></div>
+          <div class="field" id="fld-email"><label class="label" for="vd-email">Email</label><input class="input" id="vd-email" type="email" placeholder="ten@congty-vidu.vn" aria-describedby="vd-email-e"><p class="error-text" id="vd-email-e" role="alert" hidden></p></div>
+          <div class="field" id="fld-phone"><label class="label" for="vd-phone">Điện thoại</label><input class="input" id="vd-phone" type="tel" inputmode="tel" placeholder="0912 000 000" aria-describedby="vd-phone-e"><p class="error-text" id="vd-phone-e" role="alert" hidden></p></div>
+          <fieldset class="field span-2"><legend class="label">Trạng thái</legend>
+            <div class="segmented"><label><input type="radio" name="vd-status" value="active" checked><span>Đang dùng</span></label><label><input type="radio" name="vd-status" value="inactive"><span>Ngừng</span></label></div>
+            <p class="hint" id="vd-status-h"></p>
+          </fieldset>
+        </div>
+        <div class="modal__foot"><button type="button" class="btn btn--outline" data-close-modal>Hủy</button><button type="submit" class="btn">Lưu</button></div>
+      </form>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+      var PILLS = [['Đang dùng', 'active', true], ['Ngừng', 'inactive'], ['Tất cả', '']];
+      var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/, PHONE = /^[0-9+][0-9 .]{7,14}$/;
+      var table = null, autoEmpty = false, editing = null;
+
+      function canEdit() { return D.can('vendor.manage'); }
+      function services() { return D.vendors.map(function (v) { return v.service; }).filter(function (s, i, a) { return a.indexOf(s) === i; }).sort(); }
+      function purchasesOf(id) { return D.purchases.filter(function (p) { return p.vendorId === id; }); }
+      function setErr(key, msg) {
+        $('#fld-' + key).classList.toggle('has-error', !!msg);
+        $('#vd-' + key).setAttribute('aria-invalid', String(!!msg));
+        var e = $('#vd-' + key + '-e'); e.hidden = !msg; e.innerHTML = msg ? UI.icon('alert-triangle') + esc(msg) : '';
+      }
+
+      function draw(ctx) {
+        var list = D.vendors;
+        $('#subtitle').textContent = list.length + ' nhà cung cấp ngoài trường · ' + list.filter(function (v) { return v.status === 'active'; }).length + ' đang dùng, chọn được cho đề nghị mua mới';
+        $('#status-pills').innerHTML = PILLS.map(function (p) {
+          var n = list.filter(function (v) { return !p[1] || v.status === p[1]; }).length;
+          return '<button type="button" class="pill' + (p[2] ? ' is-active' : '') + '" data-value="' + p[1] + '"' + (p[2] ? ' data-default' : '') + ' aria-pressed="' + !!p[2] + '">' + p[0] + '<span class="pill__count">' + n + '</span></button>';
+        }).join('');
+        var svc = services();
+        $('#f-service').innerHTML = '<option value="">Mọi loại dịch vụ</option>' + svc.map(function (s, i) { return '<option value="s' + i + '">' + esc(s) + '</option>'; }).join('');
+        $('#rows').innerHTML = list.map(function (v) {
+          var pr = purchasesOf(v.id);
+          var contact = [v.email ? '<a class="link" href="mailto:' + esc(v.email) + '">' + esc(v.email) + '</a>' : '', v.phone ? '<span class="nowrap">' + esc(v.phone) + '</span>' : ''].filter(Boolean).join('<br>');
+          return '<tr data-row class="' + (v.status === 'inactive' ? 'is-muted' : '') + '" data-f-status="' + v.status + '" data-f-service="s' + svc.indexOf(v.service) + '" data-search="' + esc(v.name + ' ' + v.contact) + '">' +
+            '<td><div class="cell-title">' + esc(v.name) + '</div></td>' +
+            '<td>' + esc(v.service) + '</td>' +
+            '<td>' + esc(v.contact) + '</td>' +
+            '<td class="text-sm">' + contact + '</td>' +
+            '<td>' + D.badge('activeFlag', v.status) + (v.status === 'inactive' ? '<div class="cell-sub">Không chọn được cho đề nghị mới</div>' : '') + '</td>' +
+            '<td>' + (pr.length ? '<a class="link" href="s28-purchases.html?vendor=' + v.id + '">' + pr.length + ' đề nghị</a>' : '<span class="muted">Chưa có</span>') + '</td>' +
+            '<td data-roles="coordinator facilities finance"><button type="button" class="btn btn--sm btn--outline" data-edit="' + v.id + '" aria-label="Sửa ' + esc(v.name) + '"><span data-icon="pencil"></span>Sửa</button></td></tr>';
+        }).join('');
+        if (!table) table = UI.bindTable('#scope', { pageSize: 10 });
+        else table.refresh();
+        if (!list.length && UI.getState() === 'data') { autoEmpty = true; UI.setState('empty'); }
+        else if (list.length && autoEmpty && UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+      }
+      UI.render(draw);
+      function redraw() { draw({ role: document.body.dataset.role, user: D.currentUser() }); UI.refresh(); }
+
+      function syncStatusHint() {
+        var stop = $('input[name="vd-status"]:checked').value === 'inactive';
+        var open = editing ? purchasesOf(editing.id).filter(function (p) { return p.status === 'draft' || p.status === 'submitted'; }).length : 0;
+        $('#vd-status-h').textContent = stop
+          ? 'Ngừng: không chọn được cho đề nghị mua mới. Đề nghị cũ vẫn giữ tên nhà cung cấp và xem được.' + (open ? ' Có ' + open + ' đề nghị nháp hoặc đang chờ duyệt dùng nhà cung cấp này; người lập phải chọn nhà cung cấp khác trước khi gửi.' : '')
+          : 'Đang dùng: thành viên Event chọn được khi lập đề nghị mua.';
+      }
+      function openForm(v) {
+        if (!canEdit()) return;
+        editing = v || null;
+        $('#m-vendor-t').textContent = v ? 'Sửa ' + v.name : 'Thêm nhà cung cấp';
+        $('#services').innerHTML = services().map(function (s) { return '<option value="' + esc(s) + '">'; }).join('');
+        $('#vd-name').value = v ? v.name : ''; $('#vd-service').value = v ? v.service : ''; $('#vd-contact').value = v ? v.contact : '';
+        $('#vd-email').value = v ? v.email || '' : ''; $('#vd-phone').value = v ? v.phone || '' : '';
+        $('input[name="vd-status"][value="' + (v ? v.status : 'active') + '"]').checked = true;
+        ['name', 'service', 'contact', 'email', 'phone'].forEach(function (k) { setErr(k, ''); });
+        syncStatusHint();
+        UI.openModal('m-vendor');
+      }
+      function save(e) {
+        e.preventDefault();
+        var f = { name: $('#vd-name').value.trim(), service: $('#vd-service').value.trim(), contact: $('#vd-contact').value.trim(), email: $('#vd-email').value.trim(), phone: $('#vd-phone').value.trim(), status: $('input[name="vd-status"]:checked').value };
+        var dup = D.vendors.some(function (x) { return x !== editing && UI.norm(x.name) === UI.norm(f.name); });
+        var err = {
+          name: !f.name ? 'Nhập tên nhà cung cấp.' : dup ? 'Đã có nhà cung cấp tên này.' : '',
+          service: !f.service ? 'Nhập loại dịch vụ.' : '',
+          contact: !f.contact ? 'Nhập người liên hệ.' : '',
+          email: f.email && !EMAIL.test(f.email) ? 'Email chưa đúng định dạng.' : (!f.email && !f.phone ? 'Nhập email hoặc điện thoại.' : ''),
+          phone: f.phone && !PHONE.test(f.phone) ? 'Số điện thoại chỉ gồm chữ số, 8 đến 15 ký tự.' : ''
+        };
+        Object.keys(err).forEach(function (k) { setErr(k, err[k]); });
+        var bad = $('#m-vendor [aria-invalid="true"]');
+        if (bad) { bad.focus(); return; }
+        var wasActive = editing && editing.status === 'active';
+        var v = editing || { id: 'vd-' + ('0' + (D.vendors.length + 1)).slice(-2) };
+        Object.keys(f).forEach(function (k) { v[k] = f[k]; });
+        if (!editing) D.vendors.push(v);
+        UI.closeModal('m-vendor');
+        redraw();
+        UI.toast(!editing ? 'Đã thêm ' + v.name + '.' : (wasActive && v.status === 'inactive') ? 'Đã ngừng ' + v.name + '. Đề nghị mua mới không chọn được nhà cung cấp này.' : 'Đã lưu ' + v.name + '.', 'success');
+      }
+
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-edit], #btn-create, #btn-create-empty');
+        if (!t) return;
+        if (t.dataset.edit) openForm(D.byId(D.vendors, t.dataset.edit));
+        else { if (UI.getState() === 'empty') UI.setState('data'); openForm(null); }
+      });
+      document.addEventListener('change', function (e) { if (e.target.name === 'vd-status') syncStatusHint(); });
+      $('#f-vendor').addEventListener('submit', save);
+    })();
+  </script>
+</body>
+</html>

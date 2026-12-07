@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Task và Milestone · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+    .board__col { background: var(--color-box-app); border: 1px solid var(--color-stroke1-app); border-radius: var(--radius-xl); padding: 12px; min-height: 120px; }
+    .board__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .board__card { background: #fff; border: 1px solid var(--color-stroke2-app); border-radius: var(--radius-lg); padding: 12px; margin-bottom: 10px; }
+    .board__card:last-child { margin-bottom: 0; }
+    .ms-item { align-items: flex-start; }
+    .ms-actions { display: flex; gap: 4px; flex-shrink: 0; }
+    .tasks-grid { grid-template-columns: minmax(0, 1fr) 320px; }
+  </style>
+</head>
+<body data-screen="s12" data-event="ev-01">
+
+  <div class="page" data-state-root data-skeleton="table">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="list-checks"></span>
+        <div><h2 class="page-title">Task và Milestone</h2><p class="page-subtitle" id="subtitle"></p></div>
+      </div>
+      <div class="page-header__actions">
+        <div class="segmented" role="radiogroup" aria-label="Cách xem">
+          <label><input type="radio" name="view" value="list" checked><span>Danh sách</span></label>
+          <label><input type="radio" name="view" value="board"><span>Bảng theo trạng thái</span></label>
+        </div>
+        <button type="button" class="btn" id="btn-add-task" hidden><span data-icon="plus"></span>Thêm task</button>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack">
+      <div id="perm-note"></div>
+      <div class="grid grid--main-side tasks-grid">
+        <section class="stack" id="scope" aria-labelledby="tasks-h">
+          <h3 class="sr-only" id="tasks-h">Task</h3>
+          <div class="toolbar">
+            <div class="toolbar__filters" data-filter="status" role="group" aria-label="Lọc theo trạng thái" id="status-pills"></div>
+          </div>
+          <div id="list-view">
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th scope="col" class="col-title">Task</th><th scope="col">Trạng thái</th><th scope="col">Người nhận</th><th scope="col">Hạn</th><th scope="col"><span class="sr-only">Thao tác</span></th></tr></thead>
+                <tbody id="rows"></tbody>
+              </table>
+            </div>
+            <div class="table-foot"><span></span><div data-pagination></div></div>
+          </div>
+          <div class="board" id="board-view" hidden></div>
+        </section>
+
+        <aside class="card" aria-labelledby="ms-h">
+          <div class="card__head">
+            <h3 class="card__title" id="ms-h"><span data-icon="flag"></span>Milestone</h3>
+            <button type="button" class="btn btn--sm btn--outline" id="btn-add-ms" hidden><span data-icon="plus"></span>Thêm</button>
+          </div>
+          <ul class="list" id="milestones"></ul>
+          <p class="hint" style="margin-top:8px">Milestone còn task thì không xóa được. Chuyển task sang milestone khác trước.</p>
+        </aside>
+      </div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="list-checks"></span></div>
+        <p class="state-block__title">Event chưa có task nào</p>
+        <p class="state-block__text">Chia việc cho thành viên Event, gắn hạn và milestone để cả nhóm theo dõi tiến độ.</p>
+        <button type="button" class="btn" id="btn-add-task-empty"><span data-icon="plus"></span>Thêm task</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Task form -->
+  <div class="overlay" id="m-task" role="dialog" aria-modal="true" aria-labelledby="m-task-t" hidden>
+    <div class="modal modal--lg">
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-task-t">Thêm task</h2><p class="modal__desc" id="m-task-d"></p></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <form class="form" id="f-task" novalidate>
+        <div class="form-grid">
+          <div class="field span-2" id="t-name-f"><label class="label" for="t-name">Tên task<span class="req" aria-hidden="true">*</span></label><input class="input" id="t-name" placeholder="Ví dụ: Gửi kế hoạch an ninh cho bảo vệ" aria-describedby="t-name-e"><p class="error-text" id="t-name-e" role="alert" hidden><span data-icon="alert-triangle"></span>Nhập tên task.</p></div>
+          <div class="field"><label class="label" for="t-status">Trạng thái</label><select class="select" id="t-status"></select></div>
+          <div class="field"><label class="label" for="t-assignee">Người nhận</label><select class="select" id="t-assignee" aria-describedby="t-assignee-h"></select><p class="hint" id="t-assignee-h">Chỉ chọn được thành viên đã tham gia Event.</p></div>
+          <div class="field"><label class="label" for="t-due">Hạn</label><input class="input" type="date" id="t-due"></div>
+          <div class="field"><label class="label" for="t-ms">Milestone</label><select class="select" id="t-ms"></select></div>
+        </div>
+      </form>
+      <div class="modal__foot">
+        <button type="button" class="btn btn--outline" data-close-modal>Hủy</button>
+        <button type="button" class="btn" id="t-save">Lưu task</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Milestone form -->
+  <div class="overlay" id="m-ms" role="dialog" aria-modal="true" aria-labelledby="m-ms-t" hidden>
+    <div class="modal">
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-ms-t">Thêm milestone</h2></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <div class="stack stack--sm">
+        <div class="field" id="ms-name-f"><label class="label" for="ms-name">Tên milestone<span class="req" aria-hidden="true">*</span></label><input class="input" id="ms-name" aria-describedby="ms-name-e"><p class="error-text" id="ms-name-e" role="alert" hidden><span data-icon="alert-triangle"></span>Nhập tên milestone.</p></div>
+        <div class="field"><label class="label" for="ms-due">Ngày kết thúc</label><input class="input" type="date" id="ms-due" aria-describedby="ms-due-h"><p class="hint" id="ms-due-h">Để trống nếu chưa chốt; milestone sẽ hiện "Chưa có ngày".</p></div>
+      </div>
+      <div class="modal__foot">
+        <button type="button" class="btn btn--outline" data-close-modal>Hủy</button>
+        <button type="button" class="btn" id="ms-save">Lưu milestone</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$, $$ = UI.$$;
+      var STATUSES = ['todo', 'doing', 'done'];
+      var CLOSED = ['closed_operational', 'closed_financial'];
+      var table = null, view = 'list', editingTask = null, editingMs = null, autoEmpty = false;
+
+      function ev() { return UI.event; }
+      function perms() {
+        var e = ev(), m = D.eventMember(e.id, D.currentUser().id), closed = CLOSED.indexOf(e.phase) !== -1;
+        return { tasks: !!(m && m.perms.tasks) && !closed, ms: !!(m && m.perms.milestones) && !closed, member: !!m, closed: closed };
+      }
+      function evTasks() { return D.tasks.filter(function (t) { return t.eventId === ev().id; }); }
+      function evMs() { return D.milestones.filter(function (m) { return m.eventId === ev().id; }).sort(function (a, b) { return (a.due || '9999') > (b.due || '9999') ? 1 : -1; }); }
+      function members() { return D.eventMembers.filter(function (m) { return m.eventId === ev().id && m.invite === 'accepted'; }); }
+      function dueCell(t) {
+        if (!t.due) return '<span class="muted">Chưa có hạn</span>';
+        var d = D.daysFromToday(t.due), late = t.status !== 'done' && d < 0;
+        return '<span class="nowrap">' + D.fmtDate(t.due) + '</span>' + (late ? '<div class="cell-sub" style="color:var(--color-status-no-response-app)">Quá hạn ' + (-d) + ' ngày</div>' : (t.status !== 'done' && d === 0 ? '<div class="cell-sub">Hôm nay</div>' : ''));
+      }
+      function msName(id) { var m = id && D.byId(D.milestones, id); return m ? esc(m.name) : '<span class="muted">Không gắn</span>'; }
+      function taskActions(t, p) {
+        if (!p.tasks) return '';
+        return '<span class="row" style="gap:4px;justify-content:flex-end">' +
+          (t.status !== 'done' ? '<button type="button" class="btn btn--sm btn--outline btn--icon" data-done="' + t.id + '" aria-label="Đánh dấu xong: ' + esc(t.name) + '" data-tooltip="Đánh dấu xong"><span data-icon="check"></span></button>' : '') +
+          '<button type="button" class="btn btn--sm btn--ghost btn--icon" data-edit-task="' + t.id + '" aria-label="Sửa task ' + esc(t.name) + '"><span data-icon="pencil"></span></button></span>';
+      }
+
+      // ---------------- Render ----------------
+      function renderTasks(p) {
+        var list = evTasks().sort(function (a, b) { return STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status) || ((a.due || '9999') > (b.due || '9999') ? 1 : -1); });
+        var active = $('#status-pills .is-active'), activeVal = active ? active.dataset.value : 'todo,doing';
+        var pills = [['Chưa xong', 'todo,doing'], ['Cần làm', 'todo'], ['Đang làm', 'doing'], ['Hoàn thành', 'done'], ['Tất cả', '']];
+        $('#status-pills').innerHTML = pills.map(function (x) {
+          var keys = x[1] ? x[1].split(',') : null, on = x[1] === activeVal;
+          var n = list.filter(function (t) { return !keys || keys.indexOf(t.status) !== -1; }).length;
+          return '<button type="button" class="pill' + (on ? ' is-active' : '') + '" data-value="' + x[1] + '"' + (x[1] === 'todo,doing' ? ' data-default' : '') + ' aria-pressed="' + on + '">' + x[0] + '<span class="pill__count">' + n + '</span></button>';
+        }).join('');
+        $('#rows').innerHTML = list.map(function (t) {
+          return '<tr data-row data-f-status="' + t.status + '"' + (t.status === 'done' ? ' class="is-muted"' : '') + '>' +
+            '<td><div class="cell-title">' + esc(t.name) + '</div><div class="cell-sub">Milestone: ' + msName(t.milestoneId) + '</div></td>' +
+            '<td>' + D.badge('task', t.status) + '</td>' +
+            '<td>' + D.personChip(t.assigneeId) + '</td>' +
+            '<td>' + dueCell(t) + '</td>' +
+            '<td>' + taskActions(t, p) + '</td></tr>';
+        }).join('');
+        $('#board-view').innerHTML = STATUSES.map(function (s) {
+          var col = list.filter(function (t) { return t.status === s; });
+          return '<section class="board__col" aria-label="' + D.status.task[s].label + '"><div class="board__head">' + D.badge('task', s) + '<span class="text-xs muted">' + col.length + ' task</span></div>' +
+            (col.length ? col.map(function (t) {
+              return '<article class="board__card"><p class="fw-500" style="margin:0 0 6px">' + esc(t.name) + '</p>' +
+                '<div class="row row--wrap" style="gap:6px 10px">' + D.personChip(t.assigneeId) + '</div>' +
+                '<div class="text-xs" style="margin-top:8px">' + dueCell(t) + '</div><div class="text-xs muted" style="margin-top:4px"><span data-icon="flag" data-icon-class="icon--sm"></span> ' + msName(t.milestoneId) + '</div>' +
+                (p.tasks ? '<div style="margin-top:8px">' + taskActions(t, p) + '</div>' : '') + '</article>';
+            }).join('') : '<p class="empty-inline">Không có task.</p>') + '</section>';
+        }).join('');
+        if (!table) table = UI.bindTable('#scope', { pageSize: 10, onChange: syncBoard });
+        else table.refresh();
+        return list.length;
+      }
+      // The status pills filter the table through bindTable; the board shows only the matching columns.
+      function syncBoard() {
+        var a = $('#status-pills .is-active'), keys = a && a.dataset.value ? a.dataset.value.split(',') : null;
+        $$('#board-view .board__col').forEach(function (c, i) { c.hidden = !!keys && keys.indexOf(STATUSES[i]) === -1; });
+        $('#board-view').style.gridTemplateColumns = 'repeat(' + (keys ? keys.length : 3) + ', minmax(0, 1fr))';
+      }
+
+      function renderMilestones(p) {
+        var tasks = evTasks();
+        $('#btn-add-ms').hidden = !p.ms;
+        $('#milestones').innerHTML = evMs().map(function (m) {
+          var mine = tasks.filter(function (t) { return t.milestoneId === m.id; }), done = mine.filter(function (t) { return t.status === 'done'; }).length;
+          var late = m.due && D.daysFromToday(m.due) < 0 && done < mine.length;
+          return '<li class="list__item ms-item"><span data-icon="flag" style="margin-top:2px"></span><span class="list__main"><span class="list__title" style="display:block">' + esc(m.name) + '</span>' +
+            '<span class="list__meta">' + (m.due ? D.fmtDate(m.due) : '<span class="badge badge--neutral badge--sm">' + D.fmtDate(null) + '</span>') + ' · ' + mine.length + ' task, ' + done + ' xong' + (late ? ' · <span style="color:var(--color-status-no-response-app)">Đã qua ngày</span>' : '') + '</span>' +
+            (p.ms && mine.length ? '<span class="hint" style="display:block;margin-top:2px">Còn ' + mine.length + ' task, chuyển task trước khi xóa.</span>' : '') + '</span>' +
+            (p.ms ? '<span class="ms-actions"><button type="button" class="btn btn--sm btn--ghost btn--icon" data-edit-ms="' + m.id + '" aria-label="Sửa milestone ' + esc(m.name) + '"><span data-icon="pencil"></span></button>' +
+              '<button type="button" class="btn btn--sm btn--ghost btn--icon" data-del-ms="' + m.id + '" data-blocked="' + mine.length + '" aria-label="Xóa milestone ' + esc(m.name) + '"><span data-icon="trash"></span></button></span>' : '') + '</li>';
+        }).join('') || '<li class="empty-inline">Chưa có milestone.</li>';
+        $$('[data-del-ms]').forEach(function (b) { if (+b.dataset.blocked) UI.setDisabled(b, 'Còn ' + b.dataset.blocked + ' task gắn với milestone này. Chuyển task sang milestone khác trước khi xóa.'); });
+      }
+
+      function renderAll(ctx) {
+        var e = ev();
+        if (!e) return;
+        var p = perms(), counts = evTasks();
+        $('#subtitle').textContent = counts.filter(function (t) { return t.status !== 'done'; }).length + ' task chưa xong trên ' + counts.length + ' · ' + evMs().length + ' milestone';
+        $('#btn-add-task').hidden = !p.tasks; $('#btn-add-task-empty').hidden = !p.tasks;
+        $('#perm-note').innerHTML = p.closed
+          ? '<div class="alert"><span data-icon="lock"></span><span>Event đã đóng. Task và milestone chỉ còn xem.</span></div>'
+          : (!p.tasks || !p.ms) ? '<div class="alert alert--info"><span data-icon="eye"></span><span>' +
+            (!p.member ? 'Bạn không phải thành viên Event này nên chỉ xem được task và milestone.' : 'Bạn ' + (!p.tasks ? 'không có quyền Tasks' : '') + (!p.tasks && !p.ms ? ' và ' : '') + (!p.ms ? 'không có quyền Milestones' : '') + ' trong Event này. Owner cấp quyền ở tab Thành viên.') + '</span></div>' : '';
+        var n = renderTasks(p);
+        renderMilestones(p);
+        if (!n && UI.getState() === 'data') { autoEmpty = true; UI.setState('empty'); }
+        else if (n && autoEmpty && UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+      }
+      UI.render(renderAll);
+      function rerender() { renderAll(); UI.refresh(); }
+
+      // ---------------- Task form ----------------
+      function openTask(t) {
+        editingTask = t || null;
+        var p = ev();
+        $('#m-task-t').textContent = t ? 'Sửa task' : 'Thêm task';
+        $('#m-task-d').textContent = p.code + ' · ' + p.name;
+        $('#t-status').innerHTML = STATUSES.map(function (s) { return '<option value="' + s + '">' + D.status.task[s].label + '</option>'; }).join('');
+        $('#t-assignee').innerHTML = '<option value="">Chưa gán</option>' + members().map(function (m) { return '<option value="' + m.personId + '">' + esc(D.person(m.personId).name) + ' (' + D.labels.eventRole[m.role] + ')</option>'; }).join('');
+        $('#t-ms').innerHTML = '<option value="">Không gắn milestone</option>' + evMs().map(function (m) { return '<option value="' + m.id + '">' + esc(m.name) + ' · ' + D.fmtDate(m.due) + '</option>'; }).join('');
+        $('#t-name').value = t ? t.name : ''; $('#t-status').value = t ? t.status : 'todo';
+        $('#t-assignee').value = t && t.assigneeId && D.eventMember(p.id, t.assigneeId) ? t.assigneeId : '';
+        $('#t-due').value = t && t.due ? t.due : ''; $('#t-ms').value = t && t.milestoneId ? t.milestoneId : '';
+        nameError('#t-name', '#t-name-f', '#t-name-e', false);
+        UI.openModal('m-task');
+      }
+      function nameError(input, field, err, on) { $(field).classList.toggle('has-error', on); $(input).setAttribute('aria-invalid', String(on)); $(err).hidden = !on; }
+      function saveTask() {
+        var name = $('#t-name').value.trim();
+        nameError('#t-name', '#t-name-f', '#t-name-e', !name);
+        if (!name) { $('#t-name').focus(); return; }
+        var v = { name: name, status: $('#t-status').value, assigneeId: $('#t-assignee').value || null, due: $('#t-due').value || null, milestoneId: $('#t-ms').value || null };
+        if (editingTask) Object.keys(v).forEach(function (k) { editingTask[k] = v[k]; });
+        else { v.id = 't-' + Date.now(); v.eventId = ev().id; v.required = false; D.tasks.push(v); }
+        UI.closeModal('m-task'); rerender();
+        UI.toast(editingTask ? 'Đã lưu task.' : 'Đã thêm task "' + name + '".', 'success');
+      }
+      function markDone(id) {
+        var t = D.byId(D.tasks, id);
+        t.status = 'done'; rerender();
+        UI.toast('Đã đánh dấu "' + t.name + '" là hoàn thành.', 'success');
+      }
+
+      // ---------------- Milestone form ----------------
+      function openMs(m) {
+        editingMs = m || null;
+        $('#m-ms-t').textContent = m ? 'Sửa milestone' : 'Thêm milestone';
+        $('#ms-name').value = m ? m.name : ''; $('#ms-due').value = m && m.due ? m.due : '';
+        nameError('#ms-name', '#ms-name-f', '#ms-name-e', false);
+        UI.openModal('m-ms');
+      }
+      function saveMs() {
+        var name = $('#ms-name').value.trim();
+        nameError('#ms-name', '#ms-name-f', '#ms-name-e', !name);
+        if (!name) { $('#ms-name').focus(); return; }
+        var due = $('#ms-due').value || null;
+        if (editingMs) { editingMs.name = name; editingMs.due = due; }
+        else D.milestones.push({ id: 'ms-' + Date.now(), eventId: ev().id, name: name, due: due });
+        UI.closeModal('m-ms'); rerender();
+        UI.toast(editingMs ? 'Đã lưu milestone.' : 'Đã thêm milestone "' + name + '".', 'success');
+      }
+      function deleteMs(id) {
+        var m = D.byId(D.milestones, id);
+        UI.confirm({ title: 'Xóa milestone "' + esc(m.name) + '"?', body: 'Milestone không còn task nào. Thao tác này không hoàn tác được.', danger: true, confirmText: 'Xóa milestone' }).then(function (res) {
+          if (!res.ok) return;
+          D.milestones.splice(D.milestones.indexOf(m), 1); rerender();
+          UI.toast('Đã xóa milestone.', 'info');
+        });
+      }
+
+      // ---------------- Events ----------------
+      document.addEventListener('click', function (e) {
+        var t;
+        if (e.target.closest('#btn-add-task, #btn-add-task-empty')) openTask();
+        else if ((t = e.target.closest('[data-edit-task]'))) openTask(D.byId(D.tasks, t.dataset.editTask));
+        else if ((t = e.target.closest('[data-done]'))) markDone(t.dataset.done);
+        else if (e.target.closest('#t-save')) saveTask();
+        else if (e.target.closest('#btn-add-ms')) openMs();
+        else if ((t = e.target.closest('[data-edit-ms]'))) openMs(D.byId(D.milestones, t.dataset.editMs));
+        else if ((t = e.target.closest('[data-del-ms]')) && !t.disabled) deleteMs(t.dataset.delMs);
+        else if (e.target.closest('#ms-save')) saveMs();
+      });
+      document.addEventListener('change', function (e) {
+        if (e.target.name === 'view') {
+          view = e.target.value;
+          $('#list-view').hidden = view !== 'list'; $('#board-view').hidden = view !== 'board';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

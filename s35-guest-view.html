@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trang của khách · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .lp-hero { border-radius: var(--radius-xl); background: var(--color-light-yellow-app); border: 1px solid var(--color-stroke1-app); padding: 28px; }
+    .lp-hero h3 { font-size: 22px; margin: 6px 0 8px; color: var(--color-ink-app); }
+    .file-box { display: grid; place-items: center; height: 220px; border-radius: var(--radius-xl); background: var(--color-box-app); border: 1px dashed var(--color-stroke3-app); color: var(--color-icon2-app); }
+    .cmt { padding: 10px 0; border-bottom: 1px solid var(--color-stroke1-app); }
+    .cmt:last-child { border-bottom: 0; }
+  </style>
+</head>
+<body data-screen="s35g" data-layout="bare">
+
+  <div class="stack" data-state-root data-skeleton="detail" style="width:100%">
+    <div data-state-view="data" class="stack" id="view"></div>
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="inbox"></span></div>
+        <p class="state-block__title">Mục được chia sẻ chưa có nội dung</p>
+        <p class="state-block__text">Ban tổ chức chưa thêm nội dung cho mục này. Bạn có thể mở lại link sau.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="demo-sim">
+    <span class="demo-sim__label"><span data-icon="info" data-icon-class="icon--sm"></span>Mô phỏng (chỉ có trong demo)</span>
+    <label for="sim-link">Trạng thái link</label>
+    <select class="select" id="sim-link" style="width:auto;height:32px">
+      <option value="">Theo dữ liệu lời mời</option>
+      <option value="expired">Hết hạn</option>
+      <option value="revoked">Đã thu hồi</option>
+    </select>
+    <label for="sim-share">Lời mời</label>
+    <select class="select" id="sim-share" style="width:auto;height:32px"></select>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+      var sim = '';
+      // Guest feedback per share, stored with the item version (page-local).
+      var FEEDBACK = {
+        'sh-01': [{ by: 'guest', text: 'Logo nhà tài trợ nên đặt ở cuối trang, cạnh phần cảm ơn.', ok: false, version: 'bản 2', at: '2026-12-02T09:15' }]
+      };
+      var share = D.byId(D.shares, UI.qs('share') || '') || D.shares[0];
+
+      function pad(n) { return (n < 10 ? '0' : '') + n; }
+      function nowIso() { var d = new Date(); return D.TODAY + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+      function linkState() {
+        if (sim) return sim;
+        if (share.status === 'active' && share.expiresAt < D.TODAY) return 'expired';
+        return share.status;
+      }
+      function version() {
+        if (share.version) return share.version;
+        if (share.item === 'landing') { var lp = D.landingVersions.filter(function (l) { return l.eventId === share.eventId && l.status === 'published'; })[0]; return lp ? 'bản ' + lp.v : ''; }
+        if (share.item === 'file') { var f = D.files.filter(function (x) { return x.name === share.itemLabel; })[0]; return f ? 'bản tải lên ' + D.fmtDate(f.at) : ''; }
+        return 'cập nhật ' + D.fmtDate(D.TODAY);
+      }
+
+      // ---- Shared item, without money, notes, purchases or internal files ----
+      function itemHtml(ev) {
+        var rq = D.request(ev.requestId);
+        if (share.item === 'landing') {
+          var lp = D.landingVersions.filter(function (l) { return l.eventId === ev.id && l.status === 'published'; })[0];
+          if (!lp) return null;
+          return '<div class="lp-hero"><span class="badge badge--success badge--sm">Đang publish · bản ' + lp.v + '</span><h3>' + esc(lp.title) + '</h3><p class="text-sm" style="margin:0">' + esc(rq.purpose) + '</p></div>' +
+            '<dl class="dl" style="margin-top:16px"><dt>Thời gian</dt><dd>' + D.fmtDateTime(ev.start) + ' – ' + ev.end.slice(11) + '</dd><dt>Địa điểm</dt><dd>' + esc(ev.venue) + '</dd><dt>Đơn vị tổ chức</dt><dd>' + esc(D.unit(ev.unitId).name) + '</dd><dt>Đối tượng</dt><dd>' + D.labels.audience[rq.audience] + '</dd></dl>';
+        }
+        if (share.item === 'file') {
+          var f = D.files.filter(function (x) { return x.name === share.itemLabel && !x.internal; })[0];
+          if (!f) return null;
+          return '<div class="file-box"><div class="stack stack--sm" style="align-items:center"><span data-icon="file-text" data-icon-class="icon--lg"></span><span class="text-sm">' + esc(f.name) + '</span></div></div>' +
+            '<div class="row row--between" style="margin-top:14px"><span class="text-sm muted">' + esc(f.size) + ' · tải lên ' + D.fmtDate(f.at) + '</span><button type="button" class="btn btn--outline btn--sm" data-toast="Đã bắt đầu tải ' + esc(f.name) + '"><span data-icon="download"></span>Tải xuống</button></div>';
+        }
+        var ms = D.milestones.filter(function (m) { return m.eventId === ev.id; });
+        if (!ms.length) return null;
+        return '<ol class="timeline">' + ms.map(function (m) {
+          var ts = D.tasks.filter(function (t) { return t.milestoneId === m.id; }), done = ts.length && ts.every(function (t) { return t.status === 'done'; });
+          return '<li class="timeline__item timeline__item--' + (done ? 'success' : 'pending') + '"><span class="timeline__marker"><span data-icon="' + (done ? 'check' : 'flag') + '"></span></span><div class="timeline__body"><div class="timeline__head"><span class="timeline__title">' + esc(m.name) + '</span>' + (done ? '<span class="badge badge--success badge--sm">Hoàn thành</span>' : '<span class="badge badge--pending badge--sm">Đang làm</span>') + '</div><p class="timeline__meta">Mốc ' + D.fmtDate(m.due) + '</p></div></li>';
+        }).join('') + '</ol>';
+      }
+
+      function feedbackHtml() {
+        if (!share.comments) return '<section class="card card--box"><p class="text-sm muted" style="margin:0"><span data-icon="info" data-icon-class="icon--sm"></span> Ban tổ chức không bật bình luận cho mục này.</p></section>';
+        var list = FEEDBACK[share.id] || [];
+        return '<section class="card" aria-labelledby="fb-h"><div class="card__head"><h2 class="card__title" id="fb-h"><span data-icon="message"></span>Bình luận và phản hồi</h2><span class="card__subtitle">' + list.length + ' phản hồi</span></div>' +
+          '<div id="fb-list">' + (list.length ? list.map(function (c) {
+            return '<div class="cmt"><div class="row row--between"><span class="text-sm fw-500">' + esc(share.guestEmail) + '</span><span class="text-xs muted">' + D.fmtDateTime(c.at) + '</span></div>' +
+              '<p class="text-sm" style="margin:4px 0">' + esc(c.text) + '</p><div class="row row--wrap" style="gap:6px"><span class="chip">Trên ' + esc(c.version) + '</span>' + (c.ok ? '<span class="badge badge--info badge--sm">Thấy ổn, không phải chữ ký</span>' : '') + '</div></div>';
+          }).join('') : '<p class="empty-inline">Chưa có phản hồi nào.</p>') + '</div>' +
+          '<div class="stack stack--sm" style="margin-top:12px"><div class="field" id="f-fb"><label class="label" for="fb-text">Phản hồi của bạn</label><textarea class="textarea" id="fb-text" placeholder="Góp ý cho ban tổ chức" aria-describedby="fb-e"></textarea><p class="error-text" id="fb-e" role="alert" hidden><span data-icon="alert-triangle"></span>Nhập nội dung phản hồi.</p></div>' +
+          '<label class="choice"><input type="checkbox" id="fb-ok">Tôi thấy nội dung ' + esc(version()) + ' ổn</label>' +
+          '<p class="hint">Phản hồi gắn với ' + esc(version()) + ', chỉ để ban tổ chức tham khảo. Đây không phải chữ ký hay xác nhận chính thức và không đổi trạng thái yêu cầu.</p>' +
+          '<div><button type="button" class="btn" id="fb-send"><span data-icon="send"></span>Gửi phản hồi</button></div></div></section>';
+      }
+
+      function render() {
+        var state = linkState(), right = $('[data-bare-right]');
+        if (state !== 'active') {
+          if (right) right.innerHTML = '';
+          if (UI.getState() === 'empty') UI.setState('data');
+          $('#view').innerHTML = '<div class="state-block" role="status" style="margin-top:40px"><div class="state-block__icon state-block__icon--muted"><span data-icon="lock"></span></div>' +
+            '<p class="state-block__title">Link không còn hiệu lực</p><p class="state-block__text">Link đã hết hạn hoặc đã bị thu hồi. Liên hệ người đã gửi lời mời nếu bạn cần xem lại.</p></div>';
+          return;
+        }
+        var ev = D.event(share.eventId), body = itemHtml(ev);
+        if (right) right.innerHTML = '<span class="text-sm muted">Khách: <strong>' + esc(share.guestEmail) + '</strong></span>';
+        if (!body) { UI.setState('empty'); return; }
+        if (UI.getState() === 'empty') UI.setState('data');
+        $('#view').innerHTML =
+          '<section class="card" aria-labelledby="ev-name"><p class="text-xs muted" style="margin:0 0 4px">Bạn được mời xem một mục của sự kiện</p><h1 class="page-title" id="ev-name">' + esc(ev.name) + '</h1>' +
+          '<div class="event-head__meta" style="margin-top:8px"><span>' + UI.icon('calendar') + D.fmtRange(ev.start, ev.end) + '</span><span>' + UI.icon('map-pin') + esc(ev.venue) + '</span><span>' + UI.icon('building') + esc(D.unit(ev.unitId).name) + '</span><span>' + UI.icon('clock') + 'Link hiệu lực đến ' + D.fmtDate(share.expiresAt) + '</span></div></section>' +
+          '<div class="grid grid--main-side"><section class="card" aria-labelledby="it-h"><div class="card__head"><h2 class="card__title" id="it-h"><span data-icon="' + ({ landing: 'globe', file: 'file-text', milestones: 'flag' }[share.item]) + '"></span>' + esc(share.itemLabel) + '</h2><span class="chip">' + esc(version()) + '</span></div>' + body + '</section>' +
+          '<aside class="stack">' + feedbackHtml() + '<p class="text-xs muted">Bạn chỉ có quyền xem mục này. Thông tin nội bộ của ban tổ chức không hiển thị ở đây.</p></aside></div>';
+      }
+      function rerender() { render(); UI.refresh(); }
+
+      $('#sim-share').innerHTML = D.shares.map(function (s) { return '<option value="' + s.id + '"' + (s === share ? ' selected' : '') + '>' + esc(s.itemLabel) + ' (' + D.status.share[s.status].label.toLowerCase() + ')</option>'; }).join('');
+      UI.render(render);
+
+      document.addEventListener('change', function (e) {
+        if (e.target.id === 'sim-link') { sim = e.target.value; rerender(); }
+        if (e.target.id === 'sim-share') { share = D.byId(D.shares, e.target.value); rerender(); }
+      });
+      document.addEventListener('click', function (e) {
+        if (!e.target.closest('#fb-send')) return;
+        var text = $('#fb-text').value.trim();
+        $('#f-fb').classList.toggle('has-error', !text); $('#fb-text').setAttribute('aria-invalid', String(!text)); $('#fb-e').hidden = !!text;
+        if (!text) { $('#fb-text').focus(); return; }
+        if (linkState() !== 'active') { rerender(); return; }   // revoked meanwhile: nothing is stored
+        (FEEDBACK[share.id] = FEEDBACK[share.id] || []).push({ by: 'guest', text: text, ok: $('#fb-ok').checked, version: version(), at: nowIso() });
+        rerender();
+        UI.toast('Đã gửi phản hồi trên ' + version() + '.', 'success');
+      });
+    })();
+  </script>
+</body>
+</html>

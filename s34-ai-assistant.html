@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Assistant, Helper và tri thức · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .chat { display: flex; flex-direction: column; gap: 14px; min-height: 320px; max-height: 540px; overflow: auto; padding: 4px 2px 8px; }
+    .msg { max-width: 84%; padding: 10px 14px; border-radius: var(--radius-xl); font-size: 14px; line-height: 1.55; }
+    .msg--user { align-self: flex-end; background: var(--color-box2-app); color: var(--color-ink-app); white-space: pre-wrap; }
+    .msg--ai { align-self: flex-start; background: #fff; border: 1px solid var(--color-stroke2-app); }
+    .msg--ai p { margin: 0 0 6px; }
+    .msg--ai ul { margin: 0 0 6px; padding-left: 20px; }
+    .msg__meta { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-icon2-app); margin-bottom: 6px; }
+    .msg__src { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--color-stroke1-app); font-size: 12px; color: var(--color-icon2-app); }
+    .composer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; border-top: 1px solid var(--color-stroke1-app); padding-top: 14px; }
+    .composer .textarea { min-height: 56px; }
+    .ask-chip { width: 100%; height: auto; min-height: 32px; padding: 6px 14px; white-space: normal; text-align: left; justify-content: flex-start; line-height: 1.4; border-radius: var(--radius-lg); }
+    .tabs { align-self: flex-start; }
+    .tab__count:empty { display: none; }
+    .sugg { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: start; }
+    .helper-ask { display: grid; grid-template-columns: 260px minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+  </style>
+</head>
+<body data-screen="s34">
+
+  <div class="page" data-state-root data-skeleton="detail">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="sparkles"></span>
+        <div>
+          <h1 class="page-title">AI Assistant, Helper và tri thức</h1>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack">
+      <div class="tabs" role="tablist" data-tabs aria-label="Các mục AI">
+        <button type="button" class="tab is-active" role="tab" aria-selected="true" aria-controls="tp-assistant" id="t-assistant"><span data-icon="message" data-icon-class="icon--sm"></span>Assistant</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="tp-helper" tabindex="-1" id="t-helper"><span data-icon="list-checks" data-icon-class="icon--sm"></span>Helper<span class="tab__count" id="helper-count"></span></button>
+        <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="tp-knowledge" tabindex="-1" id="t-knowledge" data-roles="admin"><span data-icon="book" data-icon-class="icon--sm"></span>Tri thức<span class="tab__count" id="kd-count"></span></button>
+      </div>
+
+      <!-- Assistant -->
+      <div id="tp-assistant" role="tabpanel" aria-labelledby="t-assistant">
+        <div class="grid grid--main-side">
+          <section class="card" aria-labelledby="as-h">
+            <div class="card__head">
+              <div><h2 class="card__title" id="as-h"><span data-icon="message"></span>Hỏi đáp trong workspace</h2><p class="card__subtitle" id="as-sub"></p></div>
+              <button type="button" class="btn btn--sm btn--ghost" id="btn-clear"><span data-icon="rotate-ccw"></span>Hội thoại mới</button>
+            </div>
+            <div class="chat" id="chat" aria-live="polite"></div>
+            <div class="composer">
+              <div class="field"><label class="label" for="ask">Câu hỏi</label><textarea class="textarea" id="ask" placeholder="Ví dụ: Event nào của tôi sắp diễn ra?"></textarea>
+                <p class="hint">AI là tham khảo, không thay tư vấn pháp lý, tài chính hoặc thuế.</p></div>
+              <div style="padding-bottom:24px"><button type="button" class="btn" id="btn-ask"><span data-icon="send"></span>Hỏi</button></div>
+            </div>
+          </section>
+          <aside class="stack">
+            <section class="card" aria-labelledby="sq-h">
+              <h2 class="card__title" id="sq-h" style="margin-bottom:10px"><span data-icon="sparkles"></span>Câu hỏi gợi ý</h2>
+              <div class="stack stack--sm" id="suggest-q"></div>
+            </section>
+            <section class="card card--box" aria-labelledby="scope-h">
+              <h2 class="card__title" id="scope-h" style="margin-bottom:8px"><span data-icon="shield"></span>Phạm vi trả lời</h2>
+              <ul class="text-sm" style="margin:0;padding-left:18px;line-height:1.7" id="scope-list"></ul>
+            </section>
+          </aside>
+        </div>
+      </div>
+
+      <!-- Helper -->
+      <div id="tp-helper" role="tabpanel" aria-labelledby="t-helper" hidden>
+        <div class="stack">
+          <div class="alert alert--info"><span data-icon="info"></span><span>Helper chỉ gợi ý. Không có gì được ghi cho tới khi bạn xem hộp xác nhận và bấm ghi. Hủy thì không ghi gì.</span></div>
+          <section class="card" aria-labelledby="ha-h">
+            <h2 class="card__title" id="ha-h" style="margin-bottom:12px"><span data-icon="pencil"></span>Nhờ Helper gợi ý</h2>
+            <div class="helper-ask" id="helper-ask">
+              <div class="field"><label class="label" for="h-event">Event</label><select class="select" id="h-event"></select></div>
+              <div class="field" id="f-h-text"><label class="label" for="h-text">Việc cần làm</label><input class="input" id="h-text" placeholder="Ví dụ: Nhắc tình nguyện viên mang áo đồng phục" aria-describedby="h-text-e"><p class="error-text" id="h-text-e" role="alert" hidden><span data-icon="alert-triangle"></span>Mô tả việc cần làm.</p></div>
+              <div style="padding-bottom:2px"><button type="button" class="btn btn--outline" id="btn-helper"><span data-icon="sparkles"></span>Gợi ý</button></div>
+            </div>
+            <p class="hint" id="helper-hint" style="margin-top:8px"></p>
+            <div id="helper-reply"></div>
+          </section>
+          <div class="stack" id="suggestions"></div>
+        </div>
+      </div>
+
+      <!-- Knowledge (Workspace Admin) -->
+      <div id="tp-knowledge" role="tabpanel" aria-labelledby="t-knowledge" data-roles="admin" hidden>
+        <div class="stack" id="kd-scope">
+          <div class="toolbar">
+            <div class="toolbar__filters" data-filter="status" role="group" aria-label="Lọc theo trạng thái indexing" id="kd-pills"></div>
+            <button type="button" class="btn" data-open-modal="m-upload"><span data-icon="upload"></span>Tải SOP lên</button>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th scope="col" class="col-title">Tài liệu</th><th scope="col">Người tải</th><th scope="col">Phạm vi</th><th scope="col">Trạng thái indexing</th><th scope="col">Ngày tải</th><th scope="col"><span class="sr-only">Thao tác</span></th></tr></thead>
+              <tbody id="kd-rows"></tbody>
+            </table>
+          </div>
+          <div class="table-foot"><p class="text-xs muted">AI chỉ đọc tài liệu Sẵn sàng. Gỡ khỏi chỉ mục không xóa Event, task hay file nào.</p><div data-pagination></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="sparkles"></span></div>
+        <p class="state-block__title">Chưa có nội dung để AI trả lời</p>
+        <p class="state-block__text">Bạn chưa thuộc Event nào và workspace chưa có SOP ở trạng thái Sẵn sàng.</p>
+        <button type="button" class="btn" data-roles="admin" data-open-modal="m-upload"><span data-icon="upload"></span>Tải SOP lên</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upload SOP -->
+  <div class="overlay" id="m-upload" role="dialog" aria-modal="true" aria-labelledby="m-upload-t" hidden>
+    <div class="modal">
+      <div class="modal__head"><div><h2 class="modal__title" id="m-upload-t">Tải SOP lên</h2><p class="modal__desc">Tài liệu được đưa vào hàng chờ indexing. AI chỉ đọc khi trạng thái là Sẵn sàng.</p></div><button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button></div>
+      <div class="stack">
+        <div class="field" id="f-file"><label class="label" for="u-file">Tệp SOP<span class="req" aria-hidden="true">*</span></label><input class="input" type="file" id="u-file" accept=".pdf,.docx,.doc,.txt,.md" aria-describedby="u-file-h u-file-e" style="padding-top:7px">
+          <p class="hint" id="u-file-h">PDF, Word, TXT hoặc Markdown. Bản quét ảnh có thể không đọc được.</p><p class="error-text" id="u-file-e" role="alert" hidden><span data-icon="alert-triangle"></span><span></span></p></div>
+        <div class="field"><label class="label" for="u-scope">Phạm vi</label><input class="input" id="u-scope" readonly><p class="hint">SOP chỉ dùng trong workspace này, không chia sang workspace khác.</p></div>
+      </div>
+      <div class="modal__foot"><button type="button" class="btn btn--outline" data-close-modal>Hủy</button><button type="button" class="btn" id="btn-upload"><span data-icon="upload"></span>Tải lên</button></div>
+    </div>
+  </div>
+
+  <!-- Helper confirmation -->
+  <div class="overlay" id="m-helper" role="dialog" aria-modal="true" aria-labelledby="m-helper-t" hidden>
+    <div class="modal modal--lg">
+      <div class="modal__head"><div class="row" style="align-items:flex-start;gap:14px"><span class="modal__icon"><span data-icon="list-checks"></span></span><div><h2 class="modal__title" id="m-helper-t">Xác nhận ghi vào Event</h2><p class="modal__desc" id="m-helper-d"></p></div></div><button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button></div>
+      <div class="table-wrap"><table class="table"><thead><tr><th scope="col" class="col-title">Task sẽ tạo</th><th scope="col">Người phụ trách</th><th scope="col">Hạn</th><th scope="col">Milestone</th><th scope="col">Trạng thái</th></tr></thead><tbody id="m-helper-rows"></tbody></table></div>
+      <p class="hint" style="margin-top:10px">Không ghi gì khác: không đổi task có sẵn, không gửi thông báo ra ngoài Event, không đụng ngân sách.</p>
+      <div class="modal__foot"><button type="button" class="btn btn--outline" data-close-modal>Hủy, không ghi</button><button type="button" class="btn" id="m-helper-ok"></button></div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+      var LEADS = ['orgowner', 'admin', 'coordinator'];
+      var ACTIVE_PHASES = ['planning', 'ready', 'live'];
+      var QUESTIONS = [
+        'Event nào của tôi sắp diễn ra?',
+        'Đêm nhạc Gió mùa đông đã chi bao nhiêu?',
+        'Tình hình Cuộc thi Lập trình Thiên Hà Code thế nào?',
+        'Quy trình tổ chức sự kiện ngoài trời gồm những bước nào?',
+        'Quy định sử dụng hội trường là gì?'
+      ];
+      var FORBIDDEN = /duyet|cap event|publish|xuat ban|expense|ghi chi|thu hoi/;
+      // Scripted Helper suggestions (page-local). Only shown for Events where the user may write tasks.
+      var SUGGESTIONS = [
+        { id: 'sg-01', eventId: 'ev-01', reason: 'Ghi chú họp ban tổ chức 01/12 nhắc cần thêm 2 máy phát dự phòng nhưng chưa có task.', tasks: [{ name: 'Thuê 2 máy phát điện dự phòng', assigneeId: 'p07', due: '2026-12-14', milestoneId: 'ms-02' }] },
+        { id: 'sg-02', eventId: 'ev-01', reason: 'Sự kiện ngoài trời 800 khách, mẫu "Sự kiện ngoài trời quy mô lớn" có 3 mục an toàn chưa thành task.', tasks: [{ name: 'Lập phương án mưa', assigneeId: 'p07', due: '2026-12-12', milestoneId: 'ms-02' }, { name: 'Bố trí tủ thuốc y tế', assigneeId: 'p09', due: '2026-12-15', milestoneId: null }, { name: 'Kiểm tra điện sân khấu', assigneeId: 'p07', due: '2026-12-16', milestoneId: 'ms-02' }] },
+        { id: 'sg-03', eventId: 'ev-03', reason: 'Milestone "Mở đăng ký đội" đến hạn 15/12 nhưng chưa có task gửi thể lệ.', tasks: [{ name: 'Gửi thể lệ cho các đội đăng ký', assigneeId: 'p13', due: '2026-12-13', milestoneId: 'ms-05' }] },
+        { id: 'sg-04', eventId: 'ev-08', reason: 'Milestone "Chọn đề chung kết" chưa có ngày và chưa có người phụ trách.', tasks: [{ name: 'Chốt bộ đề chung kết', assigneeId: 'p08', due: '2027-02-20', milestoneId: 'ms-09' }] }
+      ];
+      var chat = [], pending = null, kdTable = null, autoEmpty = false;
+
+      function pad(n) { return (n < 10 ? '0' : '') + n; }
+      function role() { return document.body.dataset.role; }
+      function addDays(iso, n) { var d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+      function readyDocs() { return D.knowledgeDocs.filter(function (k) { return k.status === 'ready'; }); }
+      function canWriteTasks(ev) {
+        if (LEADS.indexOf(role()) !== -1) return true;
+        var m = D.eventMember(ev.id, D.currentUser().id);
+        return !!(m && m.perms.tasks);
+      }
+      function writableEvents() { return D.visibleEvents().filter(function (e) { return ACTIVE_PHASES.indexOf(e.phase) !== -1 && canWriteTasks(e); }); }
+
+      // ---------------- Assistant: scripted answers by role ----------------
+      function findEvent(q) {
+        var n = UI.norm(q);
+        return D.events.filter(function (e) { return n.indexOf(UI.norm(e.name)) !== -1 || n.indexOf(e.code.toLowerCase()) !== -1; })[0] || null;
+      }
+      function docAnswer(id, intro) {
+        var k = D.byId(D.knowledgeDocs, id);
+        if (!k) return { html: '<p>Workspace chưa có SOP về chủ đề này. Workspace Admin có thể tải lên ở mục Tri thức.</p>', src: [] };
+        if (k.status !== 'ready') return { html: '<p>Tài liệu "' + esc(k.name) + '" đang ở trạng thái ' + D.badge('knowledge', k.status, 'badge--sm') + '. AI chỉ đọc tài liệu Sẵn sàng nên chưa trả lời được từ tài liệu này.</p>', src: [] };
+        return { html: intro, src: ['SOP: ' + k.name] };
+      }
+      function answer(q) {
+        var n = UI.norm(q), e = findEvent(q), visible = D.visibleEvents(), uid = D.currentUser().id;
+        var money = /chi |chi$|da chi|expense|ngan sach|han muc|tien|kinh phi/.test(n);
+        if (e && visible.indexOf(e) === -1) {
+          return { html: '<p>Mình không tìm thấy Event này trong phạm vi bạn được xem, nên không trả lời dữ liệu của nó.</p><p class="text-sm muted">Nếu bạn cần tham gia, liên hệ Event Owner hoặc Coordinator.</p>', src: [] };
+        }
+        if (e) {
+          var open = D.tasks.filter(function (t) { return t.eventId === e.id && t.status !== 'done'; }).length;
+          var base = '<p><strong>' + esc(e.name) + '</strong> (' + e.code + ') đang ở giai đoạn ' + D.badge('phase', e.phase, 'badge--sm') + ', diễn ra ' + D.fmtRange(e.start, e.end) + ' tại ' + esc(e.venue) + '. Còn ' + open + ' task chưa xong.</p>';
+          if (money) {
+            if (D.canSeeEventMoney(e.id)) {
+              var f = D.eventFinance(e);
+              base += '<ul><li>Hạn mức: ' + D.fmtMoney(f.budget) + '</li><li>Đã ghi expense: ' + D.fmtMoney(f.expense) + '</li><li>Còn lại: ' + D.fmtMoney(f.available) + '</li></ul>' + (f.draftCount ? '<p class="text-sm muted">Có ' + f.draftCount + ' expense nháp chưa tính vào số đã chi.</p>' : '');
+              return { html: base, src: ['Event ' + e.code, 'Ngân sách Event'] };
+            }
+            base += '<p>Câu trả lời không kèm số chi vì bạn không có quyền Finance trong Event này.</p>';
+          }
+          return { html: base, src: ['Event ' + e.code] };
+        }
+        if (/ngoai troi|quy trinh|sop/.test(n)) return docAnswer('kd-01', '<p>Theo SOP của workspace, sự kiện ngoài trời cần:</p><ul><li>Xin phép an ninh trước 7 ngày</li><li>Phương án mưa và mốc quyết định</li><li>Tủ thuốc y tế, người trực sơ cứu</li><li>Kiểm tra điện trước giờ diễn ra</li></ul>');
+        if (/hoi truong/.test(n)) return docAnswer('kd-02', '<p>Theo quy định sử dụng hội trường: đặt trước tối thiểu 5 ngày làm việc, trả phòng đúng giờ, không ăn uống trong khán phòng.</p>');
+        if (/quyet toan/.test(n)) return docAnswer('kd-03', '<p>Mẫu báo cáo quyết toán gồm danh mục chi, chứng từ kèm theo và chữ ký người lập.</p>');
+        if (money) {
+          if (D.can('money.view')) {
+            var s = D.fundSummary();
+            return { html: '<p>Quỹ workspace năm học ' + esc(D.workspace.academicYear) + ':</p><ul><li>Đã cấp vào quỹ: ' + D.fmtMoney(s.granted) + '</li><li>Đã phân bổ cho Event: ' + D.fmtMoney(s.allocated) + '</li><li>Còn phân bổ được: ' + D.fmtMoney(s.remaining) + '</li></ul>', src: ['Quỹ workspace'] };
+          }
+          return { html: '<p>Bạn không có quyền Finance nên mình không đưa số tiền hay expense. Mình vẫn trả lời được về lịch, task và tình hình Event bạn tham gia.</p>', src: [] };
+        }
+        if (/sap|dien ra|lich|tuan/.test(n)) {
+          var up = visible.filter(function (x) { return x.end.slice(0, 10) >= D.TODAY; }).sort(function (a, b) { return a.start < b.start ? -1 : 1; }).slice(0, 4);
+          if (!up.length) return { html: '<p>Bạn chưa có Event nào sắp diễn ra.</p>', src: [] };
+          return { html: '<p>Event sắp diễn ra trong phạm vi bạn được xem:</p><ul>' + up.map(function (x) { return '<li><a class="link" href="s11-event-overview.html?event=' + x.id + '">' + esc(x.name) + '</a> · ' + D.fmtRange(x.start, x.end) + '</li>'; }).join('') + '</ul>', src: up.map(function (x) { return 'Event ' + x.code; }) };
+        }
+        if (/task|viec/.test(n)) {
+          var mine = D.tasks.filter(function (t) { return t.assigneeId === uid && t.status !== 'done' && t.name && visible.indexOf(D.event(t.eventId)) !== -1; });
+          return { html: mine.length ? '<p>Bạn có ' + mine.length + ' việc chưa xong:</p><ul>' + mine.map(function (t) { return '<li>' + esc(t.name) + ' · hạn ' + D.fmtDate(t.due) + '</li>'; }).join('') + '</ul>' : '<p>Bạn không có việc nào đang mở.</p>', src: ['Việc của tôi'] };
+        }
+        return { html: '<p>Mình trả lời được về Event bạn tham gia, việc của bạn, lịch sắp tới và SOP đã sẵn sàng. Thử một câu gợi ý bên phải.</p>', src: [] };
+      }
+
+      function renderChat() {
+        var box = $('#chat');
+        box.innerHTML = chat.length ? chat.map(function (m) {
+          if (m.from === 'user') return '<div class="msg msg--user">' + esc(m.text) + '</div>';
+          return '<div class="msg msg--ai"><div class="msg__meta"><span data-icon="sparkles" data-icon-class="icon--sm"></span>Assistant' + (m.loading ? '<span class="badge badge--info badge--sm">Đang trả lời</span>' : '') + '</div>' +
+            (m.loading ? '<div class="skeleton skeleton--text" style="width:240px"></div>' : m.html + (m.src && m.src.length ? '<p class="msg__src">Dựa trên: ' + m.src.map(esc).join(', ') + '</p>' : '')) + '</div>';
+        }).join('') : '<div class="empty-inline">Hỏi về Event bạn tham gia, việc của bạn, lịch sắp tới hoặc SOP của workspace.</div>';
+        UI.refresh(box);
+        box.scrollTop = box.scrollHeight;
+      }
+      function ask(text) {
+        text = (text || '').trim();
+        if (!text || chat.some(function (m) { return m.loading; })) return;
+        var a = { from: 'ai', loading: true };
+        chat.push({ from: 'user', text: text }, a);
+        $('#ask').value = '';
+        renderChat();
+        setTimeout(function () { var r = answer(text); a.loading = false; a.html = r.html; a.src = r.src; renderChat(); }, 700);
+      }
+      function renderAssistant(ctx) {
+        $('#as-sub').textContent = 'Trả lời từ dữ liệu ' + ctx.user.name + ' được xem và ' + readyDocs().length + ' SOP sẵn sàng';
+        $('#suggest-q').innerHTML = QUESTIONS.map(function (q) { return '<button type="button" class="btn btn--outline btn--sm ask-chip" data-q="' + esc(q) + '">' + esc(q) + '</button>'; }).join('');
+        var money = D.can('money.view');
+        $('#scope-list').innerHTML = '<li>' + D.visibleEvents().length + ' Event bạn được xem; Event khác không được trả lời.</li>' +
+          '<li>' + (money ? 'Có quyền Finance: câu trả lời có thể kèm số chi.' : 'Số chi chỉ hiện ở Event bạn có quyền Finance.') + '</li>' +
+          '<li>Chỉ SOP ở trạng thái Sẵn sàng (' + readyDocs().length + '/' + D.knowledgeDocs.length + ').</li>';
+      }
+
+      // ---------------- Helper ----------------
+      function renderHelper() {
+        var evs = writableEvents();
+        var list = SUGGESTIONS.filter(function (s) { return evs.indexOf(D.event(s.eventId)) !== -1; });
+        $('#helper-count').textContent = list.filter(function (s) { return !s.done; }).length || '';
+        var sel = $('#h-event'), prev = sel.value;
+        sel.innerHTML = evs.map(function (e) { return '<option value="' + e.id + '">' + esc(e.name) + '</option>'; }).join('') || '<option value="">Không có Event nào bạn ghi được task</option>';
+        if (prev && D.byId(evs, prev)) sel.value = prev;
+        sel.disabled = $('#h-text').disabled = !evs.length;
+        UI.setDisabled($('#btn-helper'), evs.length ? null : 'Bạn chưa có quyền tạo task trong Event nào đang chạy.');
+        $('#helper-hint').textContent = evs.length ? 'Helper đề xuất task trong Event bạn có quyền Tasks. Không có hành động duyệt, cấp Event, publish, ghi expense hay thu hồi quyền.' : 'Bạn chưa có quyền tạo task trong Event nào đang chạy, nên Helper không có gợi ý.';
+        $('#suggestions').innerHTML = list.length ? list.map(function (s) {
+          var e = D.event(s.eventId), n = s.tasks.length;
+          return '<section class="card"><div class="sugg"><div style="min-width:0"><p class="text-xs muted" style="margin:0 0 4px">' + esc(e.code) + ' · ' + esc(e.name) + '</p>' +
+            '<h3 class="card__title" style="margin-bottom:6px">' + (n > 1 ? 'Tạo checklist ' + n + ' task' : 'Tạo task "' + esc(s.tasks[0].name) + '"') + '</h3>' +
+            '<p class="text-sm" style="margin:0">' + esc(s.reason) + '</p>' +
+            (n > 1 ? '<ul class="text-sm" style="margin:6px 0 0;padding-left:18px">' + s.tasks.map(function (t) { return '<li>' + esc(t.name) + '</li>'; }).join('') + '</ul>' : '') + '</div>' +
+            '<div>' + (s.done ? '<div class="stack stack--sm" style="align-items:flex-end">' + D.badge('task', 'todo') + '<a class="link text-sm" href="s12-event-tasks.html?event=' + e.id + '">Đã ghi ' + n + ' task · Mở Việc</a></div>'
+              : '<button type="button" class="btn btn--sm" data-review="' + s.id + '"><span data-icon="eye"></span>Xem và xác nhận</button>') + '</div></div></section>';
+        }).join('') : '<div class="empty-inline">Chưa có gợi ý nào cho Event bạn có quyền Tasks.</div>';
+      }
+      function review(s) {
+        var e = D.event(s.eventId), n = s.tasks.length;
+        pending = s;
+        $('#m-helper-d').innerHTML = 'Helper sẽ ghi <strong>' + n + ' task mới</strong> vào <strong>' + esc(e.name) + '</strong> (' + e.code + ') dưới tên ' + esc(D.currentUser().name) + '.';
+        $('#m-helper-rows').innerHTML = s.tasks.map(function (t) {
+          var ms = t.milestoneId && D.byId(D.milestones, t.milestoneId);
+          return '<tr><td class="cell-title">' + esc(t.name) + '</td><td>' + D.personChip(t.assigneeId) + '</td><td class="nowrap">' + D.fmtDate(t.due) + '</td><td>' + (ms ? esc(ms.name) : '<span class="muted">Không gắn</span>') + '</td><td>' + D.badge('task', 'todo') + '</td></tr>';
+        }).join('');
+        $('#m-helper-ok').innerHTML = UI.icon('check') + 'Ghi ' + n + ' task';
+        $('#m-helper')._onClose = function () { if (pending) { pending = null; UI.toast('Đã hủy. Không có gì được ghi.', 'info'); } };
+        UI.openModal('m-helper');
+      }
+      function commitHelper() {
+        var s = pending; pending = null;
+        UI.closeModal('m-helper');
+        s.tasks.forEach(function (t, i) { D.tasks.push({ id: 't-h' + Date.now() + i, eventId: s.eventId, name: t.name, assigneeId: t.assigneeId, due: t.due, status: 'todo', milestoneId: t.milestoneId, required: false }); });
+        s.done = true;
+        renderHelper(); UI.refresh();
+        UI.toast('Đã ghi ' + s.tasks.length + ' task vào ' + D.event(s.eventId).code + '.', 'success');
+      }
+      function helperAsk() {
+        var text = $('#h-text').value.trim(), evId = $('#h-event').value, out = $('#helper-reply');
+        $('#f-h-text').classList.toggle('has-error', !text); $('#h-text').setAttribute('aria-invalid', String(!text)); $('#h-text-e').hidden = !!text;
+        if (!text) { $('#h-text').focus(); return; }
+        if (FORBIDDEN.test(UI.norm(text))) {
+          out.innerHTML = '<div class="alert" style="margin-top:12px"><span data-icon="info"></span><span>Helper không làm việc này. Duyệt yêu cầu, cấp Event, publish, ghi expense và thu hồi quyền chỉ làm trên màn tương ứng, do người có quyền tự thao tác.</span></div>';
+          UI.refresh(out); return;
+        }
+        var s = { id: 'sg-u' + Date.now(), eventId: evId, reason: 'Từ yêu cầu của bạn: "' + text + '".', tasks: [{ name: text.charAt(0).toUpperCase() + text.slice(1, 90), assigneeId: D.currentUser().id, due: addDays(D.TODAY, 7), milestoneId: null }] };
+        SUGGESTIONS.unshift(s);
+        out.innerHTML = '';
+        $('#h-text').value = '';
+        renderHelper(); UI.refresh();
+        review(s);
+      }
+
+      // ---------------- Knowledge ----------------
+      function renderKnowledge() {
+        var docs = D.knowledgeDocs;
+        $('#kd-count').textContent = docs.length || '';
+        $('#u-scope').value = 'Workspace ' + D.workspace.name;
+        var pills = [['Tất cả', '', true], ['Đang xử lý', 'pending'], ['Sẵn sàng', 'ready'], ['Lỗi', 'error']];
+        var active = $('#kd-pills .is-active'), cur = active ? active.dataset.value : '';
+        $('#kd-pills').innerHTML = pills.map(function (p) {
+          var n = docs.filter(function (k) { return !p[1] || k.status === p[1]; }).length, on = p[1] === cur;
+          return '<button type="button" class="pill' + (on ? ' is-active' : '') + '" data-value="' + p[1] + '"' + (p[2] ? ' data-default' : '') + ' aria-pressed="' + on + '">' + p[0] + '<span class="pill__count">' + n + '</span></button>';
+        }).join('');
+        $('#kd-rows').innerHTML = docs.map(function (k) {
+          return '<tr data-row data-f-status="' + k.status + '"><td><div class="cell-title">' + esc(k.name) + '</div>' + (k.status === 'ready' ? '<div class="cell-sub">AI đang dùng</div>' : '<div class="cell-sub">AI chưa đọc</div>') + '</td>' +
+            '<td>' + D.personChip(k.by) + '</td><td class="nowrap">' + esc(D.workspace.name) + '</td>' +
+            '<td>' + D.badge('knowledge', k.status) + (k.error ? '<div class="cell-sub">' + esc(k.error) + '</div>' : '') + '</td>' +
+            '<td class="nowrap">' + D.fmtDate(k.at) + '</td>' +
+            '<td><div class="row" style="justify-content:flex-end;gap:6px;flex-wrap:nowrap">' + (k.status === 'error' ? '<button type="button" class="btn btn--sm btn--outline" data-reindex="' + k.id + '"><span data-icon="refresh"></span>Xử lý lại</button>' : '') +
+            '<button type="button" class="btn btn--sm btn--danger-outline" data-unindex="' + k.id + '">Gỡ khỏi chỉ mục</button></div></td></tr>';
+        }).join('');
+        if (!kdTable) kdTable = UI.bindTable('#kd-scope', { pageSize: 8, emptyText: 'Chưa có SOP nào. Tải tài liệu lên để AI dùng trong workspace.' });
+        else kdTable.refresh();
+      }
+      function indexLater(k) {
+        setTimeout(function () {
+          k.status = /quet|scan|anh/.test(UI.norm(k.name)) ? 'error' : 'ready';
+          if (k.status === 'error') k.error = 'Không đọc được nội dung bản quét';
+          renderKnowledge(); renderAssistant({ user: D.currentUser() }); UI.refresh();
+          UI.toast(k.status === 'ready' ? '"' + k.name + '" đã Sẵn sàng. AI bắt đầu dùng tài liệu này.' : '"' + k.name + '" lỗi indexing.', k.status === 'ready' ? 'success' : 'error');
+        }, 3000);
+      }
+      function upload(btn) {
+        var f = $('#u-file').files[0], err = '';
+        if (!f) err = 'Chọn tệp SOP để tải lên.';
+        else if (!/\.(pdf|docx?|txt|md)$/i.test(f.name)) err = 'Chỉ nhận PDF, Word, TXT hoặc Markdown.';
+        else if (D.knowledgeDocs.some(function (k) { return k.name === f.name; })) err = 'Tài liệu cùng tên đã có trong chỉ mục.';
+        $('#f-file').classList.toggle('has-error', !!err); $('#u-file').setAttribute('aria-invalid', String(!!err));
+        $('#u-file-e').hidden = !err; $('#u-file-e span:last-child').textContent = err;
+        if (err) return;
+        UI.setLoading(btn, true);
+        setTimeout(function () {
+          UI.setLoading(btn, false);
+          var k = { id: 'kd-' + Date.now(), name: f.name, by: D.currentUser().id, status: 'pending', at: D.TODAY };
+          D.knowledgeDocs.unshift(k);
+          $('#u-file').value = '';
+          UI.closeModal('m-upload');
+          renderKnowledge(); UI.refresh();
+          UI.toast('Đã tải lên. Tài liệu đang chờ indexing.', 'info');
+          indexLater(k);
+        }, 500);
+      }
+
+      // ---------------- Render ----------------
+      UI.render(function (ctx) {
+        $('#subtitle').textContent = 'Workspace ' + D.workspace.name + ' · Chỉ dùng dữ liệu bạn được xem';
+        if (ctx.role !== 'admin' && $('#t-knowledge').classList.contains('is-active')) $('#t-assistant').click();
+        renderAssistant(ctx); renderChat(); renderHelper(); renderKnowledge();
+        var empty = !D.visibleEvents().length && !readyDocs().length;
+        if (empty && UI.getState() === 'data') { autoEmpty = true; UI.setState('empty'); }
+        else if (!empty && autoEmpty && UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+      });
+
+      // ---------------- Events ----------------
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-q], #btn-ask, #btn-clear, [data-review], #m-helper-ok, #btn-helper, #btn-upload, [data-unindex], [data-reindex]');
+        if (!t || t.disabled) return;
+        if (t.dataset.q) ask(t.dataset.q);
+        else if (t.id === 'btn-ask') ask($('#ask').value);
+        else if (t.id === 'btn-clear') { chat = []; renderChat(); }
+        else if (t.dataset.review) review(D.byId(SUGGESTIONS, t.dataset.review));
+        else if (t.id === 'm-helper-ok') commitHelper();
+        else if (t.id === 'btn-helper') helperAsk();
+        else if (t.id === 'btn-upload') upload(t);
+        else if (t.dataset.reindex) {
+          var r = D.byId(D.knowledgeDocs, t.dataset.reindex);
+          r.status = 'pending'; delete r.error; renderKnowledge(); UI.refresh();
+          UI.toast('Đã đưa "' + r.name + '" vào hàng chờ indexing lại.', 'info');
+          indexLater(r);
+        }
+        else if (t.dataset.unindex) {
+          var k = D.byId(D.knowledgeDocs, t.dataset.unindex);
+          UI.confirm({ title: 'Gỡ "' + k.name + '" khỏi chỉ mục?', danger: true, confirmText: 'Gỡ khỏi chỉ mục', body: 'AI sẽ không đọc tài liệu này nữa. Event, task và file trong Event không bị xóa.' })
+            .then(function (res) {
+              if (!res.ok) return;
+              D.knowledgeDocs.splice(D.knowledgeDocs.indexOf(k), 1);
+              renderKnowledge(); renderAssistant({ user: D.currentUser() }); UI.refresh();
+              UI.toast('Đã gỡ khỏi chỉ mục.', 'info');
+            });
+        }
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.target.id === 'ask' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(e.target.value); }
+        if (e.target.id === 'h-text' && e.key === 'Enter') { e.preventDefault(); helperAsk(); }
+      });
+    })();
+  </script>
+</body>
+</html>

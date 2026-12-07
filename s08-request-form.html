@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tạo và sửa yêu cầu · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .time-pair { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 8px; }
+    .gate-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+    .gate-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; }
+    .gate-list li > span:first-child { margin-top: 2px; flex-shrink: 0; }
+    .gate-list .is-off { color: var(--color-icon2-app); }
+    .form-section { grid-column: 1 / -1; margin: 8px 0 -4px; font-size: 13px; font-weight: 600; color: var(--color-icon2-app); }
+  </style>
+</head>
+<body data-screen="s08">
+
+  <div class="page" data-state-root data-skeleton="detail">
+    <div class="page-header">
+      <div class="page-header__main" style="min-width:0">
+        <span class="page-header__icon" data-icon="file-text"></span>
+        <div style="min-width:0">
+          <nav class="breadcrumb" aria-label="Đường dẫn"><a href="s07-requests.html">Yêu cầu</a><span data-icon="chevron-right"></span><span id="crumb">Tạo yêu cầu</span></nav>
+          <h1 class="page-title" id="title">Tạo yêu cầu</h1>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack">
+      <div id="banners" class="stack stack--sm"></div>
+
+      <!-- ============ Form ============ -->
+      <div class="grid grid--main-side" id="form-view">
+        <form class="card card--flat form" id="form" novalidate>
+          <div class="form-grid">
+            <p class="form-section">Sự kiện</p>
+            <div class="field span-2" id="fld-name">
+              <label class="label" for="f-name">Tên sự kiện<span class="req" aria-hidden="true">*</span></label>
+              <input class="input" id="f-name" autocomplete="off" placeholder="Ví dụ: Đêm nhạc Gió mùa đông" aria-describedby="e-name">
+              <p class="error-text" id="e-name" role="alert" hidden></p>
+            </div>
+            <div class="field" id="fld-unit">
+              <label class="label" for="f-unit">Đơn vị<span class="req" aria-hidden="true">*</span></label>
+              <select class="select" id="f-unit" aria-describedby="h-unit e-unit"></select>
+              <p class="hint" id="h-unit">Chỉ đơn vị đang hoạt động mà bạn được gửi yêu cầu.</p>
+              <p class="error-text" id="e-unit" role="alert" hidden></p>
+            </div>
+            <div class="field" id="fld-advisor">
+              <label class="label" for="f-advisor">Cố vấn xác nhận<span class="req" aria-hidden="true">*</span></label>
+              <select class="select" id="f-advisor" aria-describedby="h-advisor e-advisor"></select>
+              <p class="hint" id="h-advisor">Mặc định là Advisor của đơn vị.</p>
+              <p class="error-text" id="e-advisor" role="alert" hidden></p>
+            </div>
+            <div class="field span-2" id="fld-purpose">
+              <label class="label" for="f-purpose">Mục đích<span class="req" aria-hidden="true">*</span></label>
+              <textarea class="textarea" id="f-purpose" rows="3" placeholder="Sự kiện để làm gì, cho ai, hoạt động chính" aria-describedby="e-purpose"></textarea>
+              <p class="error-text" id="e-purpose" role="alert" hidden></p>
+            </div>
+            <fieldset class="field span-2" id="fld-audience" aria-describedby="e-audience">
+              <legend class="label">Đối tượng<span class="req" aria-hidden="true">*</span></legend>
+              <div class="segmented" id="g-audience"></div>
+              <p class="error-text" id="e-audience" role="alert" hidden></p>
+            </fieldset>
+
+            <p class="form-section">Thời gian và quy mô</p>
+            <div class="field" id="fld-start">
+              <label class="label" for="f-start">Ngày bắt đầu<span class="req" aria-hidden="true">*</span></label>
+              <div class="time-pair"><input class="input" type="date" id="f-start" aria-describedby="e-start"><input class="input" type="time" id="f-start-time" aria-label="Giờ bắt đầu (không bắt buộc)"></div>
+              <p class="hint">Giờ để trống nếu chưa biết.</p>
+              <p class="error-text" id="e-start" role="alert" hidden></p>
+            </div>
+            <div class="field" id="fld-end">
+              <label class="label" for="f-end">Ngày kết thúc<span class="req" aria-hidden="true">*</span></label>
+              <div class="time-pair"><input class="input" type="date" id="f-end" aria-describedby="e-end"><input class="input" type="time" id="f-end-time" aria-label="Giờ kết thúc (không bắt buộc)"></div>
+              <p class="hint">Không trước ngày bắt đầu.</p>
+              <p class="error-text" id="e-end" role="alert" hidden></p>
+            </div>
+            <div class="field" id="fld-headcount">
+              <label class="label" for="f-headcount">Sĩ số dự kiến<span class="req" aria-hidden="true">*</span></label>
+              <div class="input-affix"><input class="input num" id="f-headcount" inputmode="numeric" aria-describedby="e-headcount"><span class="input-affix__suffix">người</span></div>
+              <p class="error-text" id="e-headcount" role="alert" hidden></p>
+            </div>
+            <fieldset class="field" id="fld-overnight" aria-describedby="e-overnight">
+              <legend class="label">Qua đêm<span class="req" aria-hidden="true">*</span></legend>
+              <div class="segmented"><label><input type="radio" name="overnight" value="no"><span>Không</span></label><label><input type="radio" name="overnight" value="yes"><span>Có</span></label></div>
+              <p class="error-text" id="e-overnight" role="alert" hidden></p>
+            </fieldset>
+
+            <p class="form-section">Tiền và chỗ</p>
+            <fieldset class="field" id="fld-fund" aria-describedby="e-fund">
+              <legend class="label">Nguồn tiền<span class="req" aria-hidden="true">*</span></legend>
+              <div class="segmented"><label><input type="radio" name="fund" value="fund"><span>Quỹ trường</span></label><label><input type="radio" name="fund" value="self"><span>Tự túc</span></label></div>
+              <p class="error-text" id="e-fund" role="alert" hidden></p>
+            </fieldset>
+            <div class="field" id="fld-budget">
+              <label class="label" for="f-budget">Ngân sách đề nghị<span class="req" aria-hidden="true">*</span></label>
+              <div class="input-affix"><input class="input num" id="f-budget" inputmode="numeric" aria-describedby="h-budget e-budget"><span class="input-affix__suffix">₫</span></div>
+              <p class="hint" id="h-budget">Từ 0 ₫ trở lên. Tự túc vẫn nhập được 0.</p>
+              <p class="error-text" id="e-budget" role="alert" hidden></p>
+            </div>
+            <fieldset class="field span-2" id="fld-venue" aria-describedby="e-venue">
+              <legend class="label">Chỗ<span class="req" aria-hidden="true">*</span></legend>
+              <div class="segmented"><label><input type="radio" name="venue" value="internal"><span>Nội bộ</span></label><label><input type="radio" name="venue" value="external"><span>Ngoài trường</span></label><label><input type="radio" name="venue" value="none"><span>Chưa cần</span></label></div>
+              <p class="error-text" id="e-venue" role="alert" hidden></p>
+            </fieldset>
+            <div class="field" id="fld-venueName" hidden>
+              <label class="label" for="f-venueName">Chỗ nội bộ mong muốn<span class="req" aria-hidden="true">*</span></label>
+              <input class="input" id="f-venueName" list="venue-suggest" placeholder="Ví dụ: Hội trường A" aria-describedby="h-venueName e-venueName">
+              <datalist id="venue-suggest"></datalist>
+              <p class="hint" id="h-venueName">Ghi tên chỗ. Facilities xác nhận ở cổng Cơ sở.</p>
+              <p class="error-text" id="e-venueName" role="alert" hidden></p>
+            </div>
+            <div class="field" id="fld-venueNote" hidden>
+              <label class="label" for="f-venueNote">Ghi chú về chỗ</label>
+              <input class="input" id="f-venueNote" placeholder="Ví dụ: cần điện 3 pha, khung giờ dựng">
+            </div>
+            <div class="field span-2">
+              <label class="label" for="f-note">Ghi chú</label>
+              <textarea class="textarea" id="f-note" rows="2" placeholder="Thông tin thêm cho người duyệt"></textarea>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn btn--ghost" id="btn-cancel">Hủy</button>
+            <span class="ml-auto text-xs muted" id="saved-at" aria-live="polite"></span>
+            <button type="button" class="btn btn--outline" id="btn-draft"><span data-icon="file-text"></span>Lưu nháp</button>
+            <button type="submit" class="btn" id="btn-submit"><span data-icon="send"></span>Gửi yêu cầu</button>
+          </div>
+          <ul class="hint" id="submit-reasons" style="margin:8px 0 0;padding-left:18px;text-align:right;list-style-position:inside"></ul>
+        </form>
+
+        <aside class="stack" aria-label="Cổng duyệt và điều kiện gửi">
+          <section class="card" aria-labelledby="pv-h">
+            <div class="card__head"><h2 class="card__title" id="pv-h"><span data-icon="badge-check"></span>Cổng duyệt sẽ sinh</h2></div>
+            <ul class="gate-list" id="preview"></ul>
+            <p class="text-xs muted" style="margin-top:12px">Tính từ nội dung đang nhập và cấu hình workspace. Cổng không áp dụng thì không hiện và không chặn.</p>
+          </section>
+          <section class="card" aria-labelledby="ck-h">
+            <div class="card__head"><h2 class="card__title" id="ck-h"><span data-icon="list-checks"></span>Điều kiện gửi</h2></div>
+            <ul class="gate-list" id="checks"></ul>
+          </section>
+          <div class="demo-sim" style="flex-direction:column;align-items:flex-start">
+            <span class="demo-sim__label"><span data-icon="info" data-icon-class="icon--sm"></span>Mô phỏng máy chủ (chỉ có trong demo)</span>
+            <label class="choice"><input type="checkbox" id="sim-suspended">Workspace đang Suspended</label>
+            <label class="choice"><input type="checkbox" id="sim-inactive">Đơn vị đã chọn vừa bị chuyển Inactive</label>
+            <label class="choice"><input type="checkbox" id="sim-noadvisor">Đơn vị đã chọn vừa bị gỡ Advisor</label>
+          </div>
+        </aside>
+      </div>
+
+      <!-- ============ After submit ============ -->
+      <div id="result-view" class="stack" hidden>
+        <div class="alert alert--success" role="status"><span data-icon="circle-check"></span><div><p class="alert__title" id="r-title"></p><p id="r-text"></p></div></div>
+        <div class="grid grid--2">
+          <section class="card" aria-labelledby="r-g-h">
+            <div class="card__head"><h2 class="card__title" id="r-g-h"><span data-icon="badge-check"></span>Cổng đã sinh</h2><span class="card__subtitle" id="r-g-sub"></span></div>
+            <ol class="timeline" id="r-gates"></ol>
+          </section>
+          <section class="card" aria-labelledby="r-n-h">
+            <div class="card__head"><h2 class="card__title" id="r-n-h"><span data-icon="circle-dashed"></span>Không áp dụng</h2></div>
+            <ul class="gate-list" id="r-off"></ul>
+            <div class="divider" style="margin:16px 0"></div>
+            <dl class="dl" id="r-summary" style="grid-template-columns:140px minmax(0,1fr);font-size:13px"></dl>
+          </section>
+        </div>
+        <div class="row row--wrap">
+          <a class="btn" id="r-open" href="s09-request-detail.html">Mở chi tiết yêu cầu<span data-icon="arrow-right"></span></a>
+          <a class="btn btn--outline" href="s07-requests.html">Về danh sách yêu cầu</a>
+          <a class="btn btn--ghost" href="s08-request-form.html">Tạo yêu cầu khác</a>
+        </div>
+      </div>
+
+      <!-- ============ Not editable here ============ -->
+      <div id="locked-view" hidden>
+        <div class="state-block">
+          <div class="state-block__icon state-block__icon--muted"><span data-icon="lock"></span></div>
+          <p class="state-block__title" id="l-title"></p>
+          <p class="state-block__text" id="l-text"></p>
+          <div class="row" style="justify-content:center"><a class="btn btn--outline" id="l-link" href="s09-request-detail.html">Mở chi tiết yêu cầu</a></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$, L = D.labels;
+      var ACTIVE = ['submitted', 'in_review', 'approved'];
+      var FIELD_ORDER = ['name', 'unit', 'advisor', 'purpose', 'audience', 'start', 'end', 'headcount', 'overnight', 'fund', 'budget', 'venue', 'venueName'];
+      var RISK_LABEL = { overnight: 'Qua đêm', external_guests: 'Có khách ngoài trường', public: 'Mở công chúng' };
+      var sim = { suspended: false, inactive: false, noAdvisor: false };
+      var mode = 'new', rq = null, source = null, dirty = false, attempted = false, leaving = false;
+
+      // ---------------- Helpers ----------------
+      function nowIso() { return D.TODAY + 'T' + new Date().toTimeString().slice(0, 5); }
+      function fmtNum(n) { return n === null || isNaN(n) ? '' : String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+      function digits(v) { var s = String(v).replace(/\./g, '').trim(); return /^\d+$/.test(s) ? parseInt(s, 10) : null; }
+      function radio(name) { var r = document.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : ''; }
+      function setRadio(name, val) { document.querySelectorAll('input[name="' + name + '"]').forEach(function (r) { r.checked = r.value === val; }); }
+      function persist(r) {
+        var saved = JSON.parse(sessionStorage.getItem('demo.requests') || '[]').filter(function (x) { return x.id !== r.id; });
+        saved.push(r); sessionStorage.setItem('demo.requests', JSON.stringify(saved));
+      }
+      function personWith(role) { return D.people.filter(function (p) { return p.wsRoles.indexOf(role) !== -1 && p.invite === 'accepted'; })[0]; }
+      function sendableUnits(role, user) {
+        if (role === 'coordinator') return D.units.slice();
+        return D.units.filter(function (u) { return u.requesterIds.indexOf(user.id) !== -1 || user.unitIds.indexOf(u.id) !== -1; });
+      }
+
+      // ---------------- Read form ----------------
+      function read() {
+        return {
+          name: $('#f-name').value.trim(), unitId: $('#f-unit').value, advisorId: $('#f-advisor').value, purpose: $('#f-purpose').value.trim(),
+          audience: radio('audience'), start: $('#f-start').value, startTime: $('#f-start-time').value, end: $('#f-end').value, endTime: $('#f-end-time').value,
+          headcountRaw: $('#f-headcount').value.trim(), overnight: radio('overnight'), fundSource: radio('fund'), budgetRaw: $('#f-budget').value.trim(),
+          venueType: radio('venue'), venueName: $('#f-venueName').value.trim(), venueNote: $('#f-venueNote').value.trim(), note: $('#f-note').value.trim()
+        };
+      }
+      function unitState(f) {
+        var u = f.unitId && D.unit(f.unitId);
+        return { unit: u, inactive: !!u && (u.status === 'inactive' || sim.inactive), noAdvisor: !!u && (!u.advisorId || sim.noAdvisor) };
+      }
+      // Field errors (S08 table + BRD 6.2 preconditions).
+      function fieldErrors(f) {
+        var e = {}, us = unitState(f);
+        if (!f.name) e.name = 'Nhập tên sự kiện.';
+        if (!f.unitId) e.unit = 'Chọn đơn vị.';
+        else if (us.inactive) e.unit = us.unit.name + ' đang ngừng hoạt động. Chọn đơn vị khác hoặc chờ đơn vị hoạt động trở lại.';
+        if (us.unit && us.noAdvisor) e.advisor = 'Đơn vị chưa có Advisor. Workspace Admin cần gán Advisor trước khi gửi.';
+        else if (f.unitId && !f.advisorId) e.advisor = 'Chọn cố vấn xác nhận.';
+        if (!f.purpose) e.purpose = 'Nhập mục đích sự kiện.';
+        if (!f.audience) e.audience = 'Chọn đối tượng tham dự.';
+        if (!f.start) e.start = 'Chọn ngày bắt đầu.';
+        if (!f.end) e.end = 'Chọn ngày kết thúc.';
+        else if (f.start && (f.end < f.start || (f.end === f.start && f.startTime && f.endTime && f.endTime < f.startTime))) e.end = 'Ngày giờ kết thúc không được trước ngày giờ bắt đầu.';
+        if (f.headcountRaw === '') e.headcount = 'Nhập sĩ số dự kiến.';
+        else if (digits(f.headcountRaw) === null) e.headcount = 'Sĩ số là số nguyên từ 0 trở lên.';
+        if (!f.overnight) e.overnight = 'Chọn có hoặc không.';
+        if (!f.fundSource) e.fund = 'Chọn nguồn tiền.';
+        if (f.budgetRaw === '') e.budget = 'Nhập ngân sách đề nghị (nhập 0 nếu không cần).';
+        else if (digits(f.budgetRaw) === null) e.budget = 'Ngân sách là số tiền từ 0 ₫ trở lên.';
+        if (!f.venueType) e.venue = 'Chọn chỗ.';
+        else if (f.venueType === 'internal' && !f.venueName) e.venueName = 'Nhập tên chỗ nội bộ mong muốn.';
+        return e;
+      }
+      // Blocks that the person cannot fix in the form ("Chặn gửi khi").
+      function systemBlocks(f) {
+        var out = [], us = unitState(f);
+        if (sim.suspended || D.workspace.status === 'suspended') out.push('Workspace đang Suspended nên không gửi được yêu cầu. Bạn vẫn lưu nháp được.');
+        if (us.inactive) out.push(us.unit.name + ' đang ngừng hoạt động. Yêu cầu chỉ gửi được khi đơn vị hoạt động trở lại.');
+        if (us.noAdvisor) out.push(us.unit.name + ' chưa có Advisor. Liên hệ Workspace Admin để gán Advisor.');
+        return out;
+      }
+
+      // ---------------- Gates (BRD 6.3) ----------------
+      function gatePlan(f) {
+        var budget = digits(f.budgetRaw) || 0, policy = D.workspace.policy, risks = [];
+        if (f.overnight === 'yes') risks.push(RISK_LABEL.overnight);
+        if (f.audience && f.audience !== 'internal') risks.push(RISK_LABEL[f.audience]);
+        return [
+          { key: 'unit', on: true, why: 'Luôn bắt buộc. Người duyệt: Advisor của đơn vị.' },
+          { key: 'coord', on: true, why: 'Luôn bắt buộc. Người duyệt: Coordinator hoặc Workspace Admin.' },
+          { key: 'fund', on: f.fundSource === 'fund' && budget > 0, why: f.fundSource === 'fund' && budget > 0 ? 'Ngân sách lớn hơn 0 và nguồn là quỹ trường.' : f.fundSource === 'self' ? 'Nguồn tự túc.' : f.fundSource ? 'Ngân sách đề nghị bằng 0.' : 'Chưa chọn nguồn tiền.' },
+          { key: 'facility', on: f.venueType === 'internal', why: f.venueType === 'internal' ? 'Yêu cầu dùng chỗ nội bộ.' : f.venueType ? 'Không dùng chỗ nội bộ.' : 'Chưa chọn chỗ.' },
+          { key: 'risk', on: policy.riskGate && risks.length > 0, why: !policy.riskGate ? 'Workspace tắt cổng rủi ro.' : risks.length ? 'Khớp điều kiện: ' + risks.join(', ').toLowerCase() + '.' : (!f.audience || !f.overnight) ? 'Chưa chọn đối tượng hoặc qua đêm.' : 'Không qua đêm, chỉ sinh viên nội bộ.' }
+        ];
+      }
+      function assigneeFor(key, r) {
+        if (key === 'unit') return r.advisorId;
+        if (key === 'coord') return r.requesterId === 'p03' ? 'p04' : 'p03';
+        if (key === 'fund') return (personWith('finance') || {}).id || null;
+        if (key === 'facility') return (personWith('facilities') || {}).id || null;
+        return D.workspace.policy.riskApproverId || null;
+      }
+
+      // ---------------- Render pieces ----------------
+      function renderPreview() {
+        var f = read();
+        $('#preview').innerHTML = gatePlan(f).map(function (g) {
+          return '<li class="' + (g.on ? '' : 'is-off') + '"><span data-icon="' + (g.on ? 'circle-check' : 'circle-dashed') + '" data-icon-class="icon--sm"></span><span><strong class="fw-500">Cổng ' + L.gate[g.key] + '</strong>' + (g.on ? '' : ' · không áp dụng') + '<br><span class="text-xs muted">' + esc(g.why) + '</span></span></li>';
+        }).join('');
+        var errs = fieldErrors(f), blocks = systemBlocks(f), us = unitState(f);
+        // Unit Inactive / no Advisor are counted as send conditions below, not as field errors.
+        var nErr = Object.keys(errs).filter(function (k) { return !(k === 'unit' && us.inactive) && !(k === 'advisor' && us.noAdvisor); }).length;
+        var checks = [
+          [!nErr, nErr ? 'Còn ' + nErr + ' trường bắt buộc chưa hợp lệ' : 'Đủ trường bắt buộc, ngày hợp lệ'],
+          [!(sim.suspended || D.workspace.status === 'suspended'), 'Workspace đang hoạt động'],
+          [!unitState(f).inactive, f.unitId ? 'Đơn vị đang hoạt động' : 'Chọn đơn vị đang hoạt động'],
+          [!!f.unitId && !unitState(f).noAdvisor, 'Đơn vị có Advisor']
+        ];
+        $('#checks').innerHTML = checks.map(function (c) { return '<li class="' + (c[0] ? '' : 'is-off') + '"><span data-icon="' + (c[0] ? 'circle-check' : 'alert-triangle') + '" data-icon-class="icon--sm"></span><span>' + esc(c[1]) + '</span></li>'; }).join('');
+        var btn = $('#btn-submit');
+        if (btn) {
+          UI.setDisabled(btn, blocks.length ? blocks[0] : null);
+          $('#submit-reasons').innerHTML = blocks.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('');
+        }
+        if (attempted) showErrors(errs);
+        UI.refresh($('#form-view'));
+      }
+      function showErrors(errs) {
+        FIELD_ORDER.forEach(function (k) {
+          var fld = $('#fld-' + k), e = $('#e-' + k), msg = errs[k];
+          if (!fld || !e) return;
+          fld.classList.toggle('has-error', !!msg);
+          fld.querySelectorAll('input:not([type=radio]), select, textarea').forEach(function (n) { n.setAttribute('aria-invalid', String(!!msg)); });
+          e.hidden = !msg; e.innerHTML = msg ? UI.icon('alert-triangle') + esc(msg) : '';
+        });
+      }
+
+      function fillUnits(ctx, selected) {
+        var units = sendableUnits(ctx.role, ctx.user);
+        $('#f-unit').innerHTML = '<option value="">Chọn đơn vị</option>' + units.map(function (u) {
+          var off = u.status !== 'active';
+          return '<option value="' + u.id + '"' + (off && u.id !== selected ? ' disabled' : '') + '>' + esc(u.name) + (off ? ' (ngừng hoạt động)' : '') + '</option>';
+        }).join('');
+        $('#f-unit').value = selected || '';
+        if (!selected) { var active = units.filter(function (u) { return u.status === 'active'; }); if (active.length === 1) $('#f-unit').value = active[0].id; }
+      }
+      // Advisor defaults to the Unit's Advisor; the list offers only Advisors of that Unit.
+      function fillAdvisor(keep) {
+        var f = read(), us = unitState(f), opts = us.unit && !us.noAdvisor ? [us.unit.advisorId] : [];
+        $('#f-advisor').innerHTML = !f.unitId ? '<option value="">Chọn đơn vị trước</option>'
+          : opts.length ? opts.map(function (id) { var p = D.person(id); return '<option value="' + id + '">' + esc(p.name) + ' · ' + esc(p.title) + '</option>'; }).join('')
+          : '<option value="">Đơn vị chưa có Advisor</option>';
+        $('#f-advisor').disabled = !opts.length;
+        if (keep && opts.indexOf(keep) !== -1) $('#f-advisor').value = keep;
+        $('#h-advisor').textContent = opts.length === 1 ? 'Mặc định là Advisor của đơn vị. Đơn vị này có một Advisor.' : 'Mặc định là Advisor của đơn vị.';
+      }
+      function syncVenue() {
+        var internal = radio('venue') === 'internal';
+        $('#fld-venueName').hidden = !internal; $('#fld-venueNote').hidden = !internal;
+      }
+      function load(r) {
+        $('#f-name').value = r.name || ''; $('#f-purpose').value = r.purpose || ''; $('#f-note').value = r.note || '';
+        setRadio('audience', r.audience || '');
+        $('#f-start').value = (r.start || '').slice(0, 10); $('#f-start-time').value = (r.start || '').slice(11, 16);
+        $('#f-end').value = (r.end || '').slice(0, 10); $('#f-end-time').value = (r.end || '').slice(11, 16);
+        $('#f-headcount').value = r.headcount === null || r.headcount === undefined ? '' : r.headcount;
+        setRadio('overnight', r.overnight === true ? 'yes' : r.overnight === false ? 'no' : '');
+        setRadio('fund', r.fundSource || '');
+        $('#f-budget').value = r.budget === null || r.budget === undefined ? '' : fmtNum(r.budget);
+        setRadio('venue', r.venueType || '');
+        $('#f-venueName').value = r.venueType === 'internal' ? (r.venueName || '') : ''; $('#f-venueNote').value = r.venueNote || '';
+      }
+      // Copy form values onto a request object.
+      function apply(r, f) {
+        r.name = f.name; r.unitId = f.unitId; r.advisorId = f.advisorId || null; r.purpose = f.purpose; r.audience = f.audience || null;
+        r.start = f.start ? f.start + (f.startTime ? 'T' + f.startTime : '') : null; r.end = f.end ? f.end + (f.endTime ? 'T' + f.endTime : '') : null;
+        r.headcount = digits(f.headcountRaw); r.overnight = f.overnight ? f.overnight === 'yes' : null; r.fundSource = f.fundSource || null;
+        r.budget = digits(f.budgetRaw); r.venueType = f.venueType || null; r.venueName = f.venueType === 'internal' ? f.venueName : (r.venueType === 'internal' ? '' : r.venueName || '');
+        r.venueNote = f.venueNote; r.note = f.note;
+        return r;
+      }
+      function newRequest(user) {
+        var max = D.requests.reduce(function (m, x) { return Math.max(m, parseInt(x.code.slice(-3), 10)); }, 0);
+        var n = D.requests.length + 1;
+        return { id: 'rq-' + (n < 10 ? '0' : '') + n, code: 'YC-2026-' + ('00' + (max + 1)).slice(-3), requesterId: user.id, status: 'draft', version: 0, createdAt: D.TODAY, submittedAt: null, eventId: null, versions: [], gates: [] };
+      }
+
+      // ---------------- Modes ----------------
+      function setMode(ctx) {
+        var id = UI.qs('id'), from = UI.qs('from') || (UI.qs('mode') === 'new-version' ? id : null);
+        rq = null; source = null; mode = 'new';
+        $('#banners').innerHTML = '';
+        if (from) {
+          source = D.request(from);
+          if (!source) return lock('Không tìm thấy yêu cầu gốc', 'Yêu cầu này không có trong workspace hoặc đã bị gỡ.', 's07-requests.html', 'Về danh sách yêu cầu');
+          if (ACTIVE.indexOf(source.status) !== -1) {
+            if (source.requesterId !== ctx.user.id) return lock('Chỉ tác giả gửi được phiên bản mới', 'Yêu cầu ' + source.code + ' do ' + D.person(source.requesterId).name + ' gửi.', 's09-request-detail.html?id=' + source.id, 'Mở chi tiết yêu cầu');
+            mode = 'version'; rq = source;
+          } else mode = 'copy';
+        } else if (id) {
+          rq = D.request(id);
+          if (!rq) return lock('Không tìm thấy yêu cầu', 'Bản nháp này không còn hoặc chưa được lưu trong phiên demo.', 's07-requests.html', 'Về danh sách yêu cầu');
+          if (rq.status !== 'draft') return lock('Yêu cầu đã gửi không sửa tại chỗ', rq.code + ' đang ở trạng thái ' + D.status.request[rq.status].label + '. Muốn đổi nội dung, bấm "Gửi phiên bản mới" trên chi tiết yêu cầu.', 's09-request-detail.html?id=' + rq.id, 'Mở chi tiết yêu cầu');
+          if (rq.requesterId !== ctx.user.id && ctx.role !== 'coordinator') return lock('Bạn không sửa được bản nháp này', 'Bản nháp chỉ tác giả và Coordinator của workspace thấy và sửa được.', 's07-requests.html', 'Về danh sách yêu cầu');
+          mode = 'edit';
+        }
+        return true;
+      }
+      function lock(title, text, href, linkText) {
+        $('#form-view').hidden = true; $('#result-view').hidden = true; $('#locked-view').hidden = false;
+        $('#l-title').textContent = title; $('#l-text').textContent = text; $('#l-link').href = href; $('#l-link').textContent = linkText;
+        $('#title').textContent = title; $('#crumb').textContent = 'Tạo và sửa yêu cầu'; $('#subtitle').textContent = '';
+        return false;
+      }
+      function renderHead() {
+        var t = { new: 'Tạo yêu cầu', edit: 'Sửa nháp', version: 'Gửi phiên bản mới', copy: 'Tạo yêu cầu từ bản cũ' }[mode];
+        $('#title').textContent = t + (rq && mode !== 'new' ? ' · ' + rq.name : '');
+        $('#crumb').textContent = rq ? rq.code : t;
+        $('#subtitle').textContent = {
+          new: 'Điền đủ trường bắt buộc rồi gửi. Lưu nháp để làm tiếp sau; bản nháp chỉ bạn và Coordinator thấy.',
+          edit: 'Bản nháp tạo ngày ' + (rq ? D.fmtDate(rq.createdAt) : '') + '. Chưa gửi nên chưa có cổng duyệt.',
+          version: 'Đang mở phiên bản ' + (rq ? rq.version : '') + '. Gửi sẽ tạo phiên bản ' + (rq ? rq.version + 1 : '') + '.',
+          copy: 'Các trường được sao từ ' + (source ? source.code : '') + '. Đây là yêu cầu mới, có mã riêng.'
+        }[mode];
+        var b = '';
+        if (mode === 'version') b = '<div class="alert alert--info"><span data-icon="git-commit"></span><span>Nội dung sao từ phiên bản ' + rq.version + '. Khi gửi, các quyết định đã duyệt trên bản ' + rq.version + ' hết hiệu lực và cổng phải duyệt lại trên phiên bản ' + (rq.version + 1) + '. Bản đang mở vẫn giữ nguyên cho đến khi bạn gửi.</span></div>';
+        if (mode === 'copy') b = '<div class="alert"><span data-icon="copy"></span><span>Sao từ ' + source.code + ' (' + D.status.request[source.status].label + '). ' + (source.status === 'rejected' ? 'Xem lại lý do từ chối trước khi gửi.' : '') + '</span></div>';
+        $('#banners').innerHTML = b;
+        $('#btn-submit').lastChild.textContent = mode === 'version' ? 'Gửi phiên bản ' + (rq.version + 1) : 'Gửi yêu cầu';
+        var draftBtn = $('#btn-draft');
+        UI.setDisabled(draftBtn, mode === 'version' ? 'Phiên bản mới được gửi thẳng; phiên bản đang mở vẫn được duyệt cho đến khi bạn gửi.' : null);
+      }
+
+      UI.render(function (ctx) {
+        $('#form-view').hidden = false; $('#result-view').hidden = true; $('#locked-view').hidden = true;
+        dirty = false; attempted = false; showErrors({}); $('#saved-at').textContent = '';
+        if (!setMode(ctx)) return;
+        var base = mode === 'new' ? { unitId: UI.qs('unit') || '' } : (mode === 'copy' ? source : rq);
+        // Audience options from the shared label map.
+        $('#g-audience').innerHTML = Object.keys(L.audience).map(function (k) { return '<label><input type="radio" name="audience" value="' + k + '"><span>' + L.audience[k] + '</span></label>'; }).join('');
+        $('#venue-suggest').innerHTML = D.venues.filter(function (v) { return v.status === 'active'; }).map(function (v) { return '<option value="' + esc(v.name) + '">'; }).join('');
+        fillUnits(ctx, base.unitId);
+        load(base);
+        fillAdvisor(base.advisorId);
+        syncVenue(); renderHead(); renderPreview();
+        if (mode === 'edit') $('#saved-at').textContent = 'Nháp đã lưu';
+      });
+
+      // ---------------- Events ----------------
+      $('#form').addEventListener('input', function () { dirty = true; renderPreview(); });
+      $('#form').addEventListener('change', function (e) {
+        dirty = true;
+        if (e.target.id === 'f-unit') fillAdvisor();
+        if (e.target.name === 'venue') syncVenue();
+        renderPreview();
+      });
+      document.addEventListener('focusout', function (e) {
+        if (e.target.id === 'f-budget') { var n = digits(e.target.value); if (n !== null) e.target.value = fmtNum(n); }
+      });
+      ['suspended', 'inactive', 'noadvisor'].forEach(function (k) {
+        $('#sim-' + k).addEventListener('change', function (e) {
+          sim[k === 'noadvisor' ? 'noAdvisor' : k] = e.target.checked;
+          fillAdvisor($('#f-advisor').value); renderPreview();
+        });
+      });
+
+      // Save draft: only the name is required; status stays Draft.
+      $('#btn-draft').addEventListener('click', function () {
+        var f = read(), btn = this;
+        if (!f.name) { showErrors({ name: 'Nhập tên sự kiện để lưu nháp.' }); $('#f-name').focus(); return; }
+        UI.setLoading(btn, true);
+        setTimeout(function () {
+          var user = D.currentUser();
+          if (mode !== 'edit') { rq = newRequest(user); D.requests.push(rq); mode = 'edit'; history.replaceState(null, '', 's08-request-form.html?id=' + rq.id); }
+          apply(rq, f); persist(rq);
+          dirty = false; UI.setLoading(btn, false); renderHead();
+          $('#saved-at').textContent = 'Đã lưu nháp lúc ' + nowIso().slice(11);
+          UI.toast('Đã lưu nháp ' + rq.code + '. Chỉ bạn và Coordinator thấy bản nháp này.', 'success');
+        }, 450);
+      });
+
+      $('#form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var f = read(), errs = fieldErrors(f), blocks = systemBlocks(f);
+        attempted = true; showErrors(errs);
+        var keys = FIELD_ORDER.filter(function (k) { return errs[k]; });
+        if (keys.length) {
+          var first = $('#fld-' + keys[0]).querySelector('input:not([type=radio]), select, textarea') || $('#fld-' + keys[0]).querySelector('input');
+          if (first) first.focus();
+          UI.toast('Chưa gửi được: ' + keys.length + ' trường cần sửa.', 'error');
+          return;
+        }
+        if (blocks.length) { UI.toast(blocks[0], 'error'); return; }
+        var next = mode === 'version' ? rq.version + 1 : 1;
+        UI.confirm(mode === 'version'
+          ? { title: 'Gửi phiên bản ' + next + '?', body: 'Quyết định đã duyệt trên phiên bản ' + rq.version + ' sẽ hết hiệu lực; người duyệt nhận lại cổng trên phiên bản ' + next + '.', confirmText: 'Gửi phiên bản ' + next, icon: 'send' }
+          : { title: 'Gửi yêu cầu "' + esc(f.name) + '"?', body: 'Yêu cầu chuyển sang Đã gửi, phiên bản 1, và không sửa tại chỗ được nữa. Muốn đổi nội dung thì gửi phiên bản mới.', confirmText: 'Gửi yêu cầu', icon: 'send' }
+        ).then(function (res) {
+          if (!res.ok) return;
+          var btn = $('#btn-submit');
+          UI.setLoading(btn, true);
+          setTimeout(function () { UI.setLoading(btn, false); submit(f); }, 600);
+        });
+      });
+
+      function diffSummary(before, after) {
+        var out = [];
+        if (before.headcount !== after.headcount) out.push('Sĩ số ' + before.headcount + ' → ' + after.headcount);
+        if (before.budget !== after.budget) out.push('ngân sách ' + D.fmtMoney(before.budget) + ' → ' + D.fmtMoney(after.budget));
+        if (before.start !== after.start || before.end !== after.end) out.push('ngày ' + D.fmtRange(before.start, before.end) + ' → ' + D.fmtRange(after.start, after.end));
+        if (before.venueType !== after.venueType || before.venueName !== after.venueName) out.push('chỗ đổi');
+        if (before.purpose !== after.purpose) out.push('mục đích đổi');
+        ['name', 'audience', 'overnight', 'fundSource', 'note'].forEach(function (k) { if (before[k] !== after[k]) out.push(k === 'name' ? 'tên đổi' : k === 'audience' ? 'đối tượng đổi' : k === 'overnight' ? 'qua đêm đổi' : k === 'fundSource' ? 'nguồn tiền đổi' : 'ghi chú đổi'); });
+        var s = out.join('; ');
+        return s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Gửi lại, không đổi nội dung';
+      }
+
+      function submit(f) {
+        var user = D.currentUser(), at = nowIso(), staled = [];
+        if (mode === 'version') {
+          var before = JSON.parse(JSON.stringify(rq));
+          apply(rq, f);
+          var plan = gatePlan(f), need = plan.filter(function (g) { return g.on; }).map(function (g) { return g.key; }), next = rq.version + 1;
+          var live = D.liveGates(rq);
+          live.forEach(function (g) {
+            if (g.state === 'approved') { g.state = 'stale'; staled.push(g.key); }
+            if (need.indexOf(g.key) === -1 && g.state !== 'stale') rq.gates.splice(rq.gates.indexOf(g), 1);   // gate no longer applies
+            else if (need.indexOf(g.key) !== -1 && (g.state === 'pending' || g.state === 'blocked')) g.v = next;
+          });
+          need.forEach(function (k) {
+            var cur = D.liveGates(rq).filter(function (g) { return g.key === k; })[0];
+            if (!cur || cur.state === 'stale') { var a = assigneeFor(k, rq); rq.gates.push({ key: k, assigneeId: a, state: a ? 'pending' : 'blocked', v: next }); }
+          });
+          rq.version = next; rq.status = 'in_review'; rq.submittedAt = rq.submittedAt || at;
+          rq.versions.push({ v: next, at: at, by: user.id, summary: diffSummary(before, rq) });
+          D.audit.unshift({ id: 'au-' + Date.now(), at: at, actorId: user.id, action: 'request.resubmit', target: rq.id, version: next, detail: 'Gửi phiên bản ' + next + (staled.length ? '; cổng ' + staled.map(function (k) { return L.gate[k]; }).join(', ') + ' của bản ' + (next - 1) + ' hết hiệu lực' : '') });
+        } else {
+          if (mode !== 'edit') { rq = newRequest(user); D.requests.push(rq); }
+          apply(rq, f);
+          rq.status = 'submitted'; rq.version = 1; rq.submittedAt = at;
+          rq.versions = [{ v: 1, at: at, by: user.id, summary: mode === 'copy' ? 'Gửi lần đầu, sao từ ' + source.code : 'Gửi lần đầu' }];
+          rq.gates = gatePlan(f).filter(function (g) { return g.on; }).map(function (g) { var a = assigneeFor(g.key, rq); return { key: g.key, assigneeId: a, state: a ? 'pending' : 'blocked', v: 1 }; });
+          D.audit.unshift({ id: 'au-' + Date.now(), at: at, actorId: user.id, action: 'request.submit', target: rq.id, version: 1, detail: 'Gửi yêu cầu ' + rq.code });
+        }
+        persist(rq);
+        dirty = false;
+        history.replaceState(null, '', 's08-request-form.html?id=' + rq.id);
+        showResult(f, staled);
+        UI.renderChrome();
+      }
+
+      function showResult(f, staled) {
+        var plan = gatePlan(f), live = D.liveGates(rq).filter(function (g) { return g.state !== 'stale'; });
+        $('#form-view').hidden = true; $('#banners').innerHTML = ''; $('#result-view').hidden = false;
+        $('#title').textContent = rq.name; $('#crumb').textContent = rq.code;
+        $('#subtitle').textContent = D.status.request[rq.status].label + ' · phiên bản ' + rq.version + ' · chưa có Event';
+        $('#r-title').textContent = rq.version > 1 ? 'Đã gửi phiên bản ' + rq.version + ' của ' + rq.code : 'Đã gửi ' + rq.code + ', phiên bản 1';
+        $('#r-text').textContent = 'Người duyệt nhận dòng trong Phê duyệt. Yêu cầu chưa có Event cho đến khi đủ cổng và được cấp.' + (staled.length ? ' Quyết định hết hiệu lực: cổng ' + staled.map(function (k) { return L.gate[k]; }).join(', ') + '.' : '');
+        $('#r-g-sub').textContent = live.length + ' cổng';
+        $('#r-gates').innerHTML = live.map(function (g) {
+          var why = plan.filter(function (p) { return p.key === g.key; })[0].why;
+          var blocked = g.state === 'blocked';
+          return '<li class="timeline__item timeline__item--' + (blocked ? 'warning' : 'pending') + '"><span class="timeline__marker"><span data-icon="' + (blocked ? 'alert-triangle' : 'hourglass') + '"></span></span><div class="timeline__body">' +
+            '<div class="timeline__head"><span class="timeline__title">Cổng ' + L.gate[g.key] + '</span>' + D.badge('gate', g.state) + '</div>' +
+            '<div class="row row--wrap" style="margin-top:6px;gap:8px">' + (g.assigneeId ? D.personChip(g.assigneeId) : '') + '<span class="text-xs muted">' + L.gateApprover[g.key] + '</span></div>' +
+            '<p class="timeline__meta">' + esc(why) + ' Chờ quyết định trên phiên bản ' + g.v + '.</p></div></li>';
+        }).join('');
+        var off = plan.filter(function (p) { return !p.on; });
+        $('#r-off').innerHTML = off.length ? off.map(function (p) { return '<li class="is-off"><span data-icon="circle-dashed" data-icon-class="icon--sm"></span><span><strong class="fw-500">Cổng ' + L.gate[p.key] + '</strong><br><span class="text-xs">' + esc(p.why) + '</span></span></li>'; }).join('')
+          : '<li class="text-sm muted">Mọi cổng đều áp dụng cho yêu cầu này.</li>';
+        $('#r-summary').innerHTML = [['Đơn vị', esc(D.unit(rq.unitId).name)], ['Thời gian', D.fmtRange(rq.start, rq.end)], ['Sĩ số', rq.headcount.toLocaleString('vi-VN') + ' người'],
+          ['Nguồn tiền', L.fundSource[rq.fundSource] + ' · ' + D.fmtMoney(rq.budget)], ['Chỗ', L.venueType[rq.venueType] + (rq.venueType === 'internal' ? ' · ' + esc(rq.venueName) : '')]]
+          .map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('');
+        $('#r-open').href = 's09-request-detail.html?id=' + rq.id;
+        UI.refresh($('#result-view'));
+        UI.toast(rq.version > 1 ? 'Đã gửi phiên bản ' + rq.version + '.' : 'Đã gửi yêu cầu. ' + live.length + ' cổng duyệt đã được sinh.', 'success');
+        window.scrollTo(0, 0);
+      }
+
+      // ---------------- Unsaved changes ----------------
+      function leave(href) {
+        if (!dirty) { location.href = href; return; }
+        UI.confirm({ title: 'Bỏ thay đổi chưa lưu?', body: 'Nội dung bạn vừa nhập chưa được lưu nháp và sẽ mất khi rời trang.', danger: true, confirmText: 'Bỏ thay đổi', cancelText: 'Tiếp tục sửa' })
+          .then(function (res) { if (res.ok) { leaving = true; location.href = href; } });
+      }
+      $('#btn-cancel').addEventListener('click', function () { leave(rq && rq.status !== 'draft' ? 's09-request-detail.html?id=' + rq.id : 's07-requests.html'); });
+      document.addEventListener('click', function (e) {
+        var a = e.target.closest('a[href]');
+        if (!a || !dirty || a.target === '_blank' || a.getAttribute('href').charAt(0) === '#') return;
+        e.preventDefault(); e.stopPropagation(); leave(a.href);
+      }, true);
+      window.addEventListener('beforeunload', function (e) { if (dirty && !leaving) { e.preventDefault(); e.returnValue = ''; } });
+    })();
+  </script>
+</body>
+</html>

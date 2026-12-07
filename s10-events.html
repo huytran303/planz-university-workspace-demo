@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Danh sách Event · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body data-screen="s10">
+
+  <div class="page" data-state-root data-skeleton="table">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="calendar-days"></span>
+        <div>
+          <h1 class="page-title">Danh sách Event</h1>
+          <p class="page-subtitle" id="subtitle"></p>
+        </div>
+      </div>
+      <div class="page-header__actions">
+        <button type="button" class="btn btn--outline" id="btn-exception" hidden><span data-icon="plus"></span>Tạo ngoại lệ</button>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack" id="scope">
+      <div id="banners" class="stack stack--sm"></div>
+      <div class="toolbar">
+        <div class="toolbar__filters" data-filter="phase" role="group" aria-label="Lọc theo giai đoạn" id="phase-pills"></div>
+      </div>
+      <div class="toolbar">
+        <div class="toolbar__filters">
+          <label class="sr-only" for="f-unit">Đơn vị</label>
+          <select class="pill" id="f-unit" data-filter="unit"></select>
+          <label class="sr-only" for="f-year">Năm học</label>
+          <select class="pill" id="f-year" data-filter="year"></select>
+          <label class="pill-check"><input type="checkbox" data-filter="mine" value="1">Của tôi</label>
+        </div>
+        <label class="search"><span class="sr-only">Tìm Event</span><span data-icon="search"></span><input type="search" data-search placeholder="Tìm theo mã hoặc tên"></label>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr>
+            <th scope="col" class="col-title">Tên Event</th>
+            <th scope="col" class="col-unit">Đơn vị</th>
+            <th scope="col">Giai đoạn</th>
+            <th scope="col">Ngày diễn ra</th>
+            <th scope="col">Owner</th>
+            <th scope="col">Yêu cầu gốc</th>
+            <th scope="col" id="th-action" hidden><span class="sr-only">Thao tác</span></th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="table-foot">
+        <p class="text-xs muted">Event chỉ sinh ra từ yêu cầu đã được cấp. Bấm một hàng để mở Event.</p>
+        <div data-pagination></div>
+      </div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="calendar-days"></span></div>
+        <p class="state-block__title">Chưa có sự kiện được cấp</p>
+        <p class="state-block__text">Event được tạo khi yêu cầu của đơn vị đã đủ các cổng duyệt và được Coordinator hoặc Workspace Admin cấp.</p>
+        <a class="btn" href="s07-requests.html"><span data-icon="file-text"></span>Xem yêu cầu</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Exception Event (Workspace Admin) -->
+  <div class="overlay" id="m-exc" role="dialog" aria-modal="true" aria-labelledby="m-exc-t" hidden>
+    <div class="modal modal--lg">
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-exc-t">Tạo Event ngoại lệ</h2><p class="modal__desc">Event tạo trực tiếp, không qua yêu cầu. Chỉ dùng khi có lý do rõ ràng; thao tác được ghi audit.</p></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <form class="form" id="f-exc" novalidate>
+        <div class="form-grid">
+          <div class="field span-2" data-f="name"><label class="label" for="x-name">Tên sự kiện<span class="req" aria-hidden="true">*</span></label><input class="input" id="x-name" placeholder="Ví dụ: Lễ tri ân thầy cô 20/11"><p class="error-text" role="alert" hidden><span data-icon="alert-triangle"></span><span></span></p></div>
+          <div class="field span-2" data-f="reason"><label class="label" for="x-reason">Lý do ngoại lệ<span class="req" aria-hidden="true">*</span></label><textarea class="textarea" id="x-reason" placeholder="Vì sao Event này không đi qua luồng yêu cầu"></textarea><p class="error-text" role="alert" hidden><span data-icon="alert-triangle"></span><span></span></p></div>
+          <div class="field" data-f="unit"><label class="label" for="x-unit">Đơn vị<span class="req" aria-hidden="true">*</span></label><select class="select" id="x-unit"></select><p class="hint">Đơn vị ngừng hoạt động không nhận Event mới.</p><p class="error-text" role="alert" hidden><span data-icon="alert-triangle"></span><span></span></p></div>
+          <div class="field" data-f="owner"><label class="label" for="x-owner">Event Owner<span class="req" aria-hidden="true">*</span></label><select class="select" id="x-owner"></select><p class="error-text" role="alert" hidden><span data-icon="alert-triangle"></span><span></span></p></div>
+          <div class="field" data-f="start"><label class="label" for="x-start">Ngày bắt đầu<span class="req" aria-hidden="true">*</span></label><input class="input" type="date" id="x-start"><p class="error-text" role="alert" hidden><span data-icon="alert-triangle"></span><span></span></p></div>
+          <div class="field" data-f="end"><label class="label" for="x-end">Ngày kết thúc<span class="req" aria-hidden="true">*</span></label><input class="input" type="date" id="x-end"><p class="error-text" role="alert" hidden><span data-icon="alert-triangle"></span><span></span></p></div>
+          <fieldset class="field span-2"><legend class="label">Nguồn tiền<span class="req" aria-hidden="true">*</span></legend>
+            <div class="choice-list">
+              <label class="choice"><input type="radio" name="x-fund" value="fund" checked><span>Quỹ trường<span class="choice__hint">Event ở trạng thái chờ hạn mức cho tới khi Finance Officer duyệt hạn mức.</span></span></label>
+              <label class="choice"><input type="radio" name="x-fund" value="self"><span>Tự túc<span class="choice__hint">Hạn mức quỹ trường bằng 0, không ghi expense từ quỹ trường.</span></span></label>
+            </div>
+          </fieldset>
+        </div>
+      </form>
+      <div class="alert alert--info" style="margin-top:16px"><span data-icon="package"></span><span id="x-quota"></span></div>
+      <div class="modal__foot">
+        <button type="button" class="btn btn--outline" data-close-modal>Hủy</button>
+        <button type="button" class="btn" id="x-submit"><span data-icon="calendar-days"></span>Tạo Event ngoại lệ</button>
+      </div>
+      <p class="hint" id="x-submit-hint" style="text-align:right" hidden></p>
+    </div>
+  </div>
+
+  <!-- Finance Officer approves the limit of a "waiting for limit" exception Event -->
+  <div class="overlay" id="m-limit" role="dialog" aria-modal="true" aria-labelledby="m-limit-t" hidden>
+    <div class="modal">
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-limit-t">Duyệt hạn mức</h2><p class="modal__desc" id="m-limit-d"></p></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <div class="stack stack--sm">
+        <div class="field" id="l-amount-f"><label class="label" for="l-amount">Hạn mức cấp<span class="req" aria-hidden="true">*</span></label><div class="input-affix"><input class="input num" id="l-amount" inputmode="numeric" aria-describedby="l-amount-h"><span class="input-affix__suffix">₫</span></div><p class="hint" id="l-amount-h"></p><p class="error-text" role="alert" id="l-amount-e" hidden><span data-icon="alert-triangle"></span><span></span></p></div>
+      </div>
+      <div class="modal__foot">
+        <button type="button" class="btn btn--outline" data-close-modal>Hủy</button>
+        <button type="button" class="btn" id="l-submit"><span data-icon="check"></span>Duyệt hạn mức</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$, $$ = UI.$$;
+      var PILLS = [
+        ['Đang chạy', 'planning,ready,live,post_event', true], ['Lập kế hoạch', 'planning'], ['Sẵn sàng', 'ready'], ['Đang diễn ra', 'live'],
+        ['Sau sự kiện', 'post_event'], ['Đã đóng', 'closed_operational,closed_financial'], ['Tất cả', '']
+      ];
+      var table = null, autoEmpty = false, limitTarget = null;
+
+      // Academic year of a date: from 01/08 of year Y to 31/07 of Y+1.
+      function yearOf(iso) { var y = +iso.slice(0, 4), m = +iso.slice(5, 7); return m >= 8 ? y + '–' + (y + 1) : (y - 1) + '–' + y; }
+      function yearKey(label) { return 'ay' + label.slice(0, 4); }
+      function isMine(ev, uid) { return ev.ownerId === uid || !!D.eventMember(ev.id, uid); }
+      function nowIso() { var d = new Date(); return D.TODAY + 'T' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+      function fmtNum(n) { return n === null || isNaN(n) ? '' : String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+      function parseAmount(v) { var s = String(v).replace(/[^\d]/g, ''); return s === '' ? null : parseInt(s, 10); }
+      function exceptionOn() { return D.workspace.policy.exceptionEvent && D.can('event.createException'); }
+
+      function setFieldError(key, msg) {
+        var f = $('[data-f="' + key + '"]'), input = $('input, select, textarea', f), e = $('.error-text', f);
+        f.classList.toggle('has-error', !!msg);
+        input.setAttribute('aria-invalid', String(!!msg));
+        e.hidden = !msg; e.lastElementChild.textContent = msg || '';
+      }
+
+      UI.render(function (ctx) {
+        var list = D.visibleEvents().slice().sort(function (a, b) { return a.start > b.start ? -1 : 1; });
+        var finance = ctx.role === 'finance';
+        var waiting = list.filter(function (e) { return e.limitPending; });
+        $('#btn-exception').hidden = !exceptionOn();
+        $('#subtitle').textContent = 'Năm học ' + D.workspace.academicYear + ' · ' + list.length + ' Event bạn được xem';
+
+        $('#banners').innerHTML = waiting.length
+          ? '<div class="alert alert--warning"><span data-icon="hourglass"></span><span>' + waiting.length + ' Event ngoại lệ đang chờ hạn mức. ' + (finance ? 'Duyệt hạn mức ở cột thao tác để Event rời trạng thái chờ.' : 'Finance Officer cần duyệt hạn mức trước khi Event rời trạng thái chờ.') + '</span></div>'
+          : '';
+
+        $('#phase-pills').innerHTML = PILLS.map(function (p) {
+          var keys = p[1] ? p[1].split(',') : null;
+          var n = list.filter(function (e) { return !keys || keys.indexOf(e.phase) !== -1; }).length;
+          return '<button type="button" class="pill' + (p[2] ? ' is-active' : '') + '" data-value="' + p[1] + '"' + (p[2] ? ' data-default' : '') + ' aria-pressed="' + !!p[2] + '">' + p[0] + '<span class="pill__count">' + n + '</span></button>';
+        }).join('');
+
+        var unitIds = list.map(function (e) { return e.unitId; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+        $('#f-unit').innerHTML = '<option value="">Mọi đơn vị</option>' + unitIds.map(function (id) { return '<option value="' + id + '">' + esc(D.unit(id).name) + '</option>'; }).join('');
+        $('#f-year').innerHTML = D.academicYears.slice().reverse().map(function (y) {
+          return '<option value="' + yearKey(y.label) + '"' + (y.label === D.workspace.academicYear ? ' selected' : '') + '>Năm học ' + y.label + (y.status === 'locked' ? ' (đã khóa)' : '') + '</option>';
+        }).join('') + '<option value="">Mọi năm học</option>';
+
+        $('#th-action').hidden = !(finance && waiting.length);
+        $('#rows').innerHTML = list.map(function (ev) {
+          var unit = D.unit(ev.unitId), rq = ev.requestId && D.request(ev.requestId), mine = isMine(ev, ctx.user.id);
+          // Exception Events live only in this page's memory (demo), so their row cannot open S11.
+          var href = ev.exception ? ' tabindex="0" data-exc' : ' data-href="s11-event-overview.html?event=' + ev.id + '" tabindex="0"';
+          var origin = rq
+            ? '<a class="link nowrap" href="s09-request-detail.html?id=' + rq.id + '">' + rq.code + '</a>'
+            : '<span class="chip" data-tooltip="' + esc('Lý do: ' + ev.exceptionReason) + '">Ngoại lệ</span>';
+          var phase = D.badge('phase', ev.phase) + (ev.limitPending ? ' <span class="badge badge--pending">Chờ hạn mức</span>' : '');
+          var action = '';
+          if (finance && waiting.length) action = '<td>' + (ev.limitPending ? '<button type="button" class="btn btn--sm btn--outline" data-limit="' + ev.id + '">Duyệt hạn mức</button>' : '') + '</td>';
+          return '<tr data-row class="is-clickable' + (ev.phase === 'closed_financial' ? ' is-muted' : '') + '"' + href +
+            ' data-f-phase="' + ev.phase + '" data-f-unit="' + ev.unitId + '" data-f-year="' + yearKey(yearOf(ev.start)) + '" data-f-mine="' + (mine ? '1' : '') + '"' +
+            ' data-search="' + esc(ev.code + ' ' + ev.name) + '">' +
+            '<td><div class="cell-title">' + esc(ev.name) + '</div><div class="cell-sub"><span class="code">' + ev.code + '</span>' + (mine ? ' · Bạn tham gia' : '') + '</div></td>' +
+            '<td>' + esc(unit.name) + (unit.status === 'inactive' ? '<div class="cell-sub">Đơn vị ngừng hoạt động</div>' : '') + '</td>' +
+            '<td><span class="row row--wrap" style="gap:4px">' + phase + '</span></td>' +
+            '<td>' + D.fmtRange(ev.start, ev.end).split(' – ').map(function (d) { return '<span class="nowrap">' + d + '</span>'; }).join(' – ') + '</td>' +
+            '<td>' + D.personChip(ev.ownerId) + '</td>' +
+            '<td>' + origin + '</td>' + action + '</tr>';
+        }).join('');
+
+        if (!table) table = UI.bindTable('#scope', { pageSize: 8 });
+        else table.reset();
+
+        if (!list.length && UI.getState() === 'data') { autoEmpty = true; UI.setState('empty'); }
+        else if (list.length && autoEmpty && UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+      });
+
+      // ---------------- Exception Event ----------------
+      function openException() {
+        var me = D.currentUser();
+        $('#x-unit').innerHTML = '<option value="">Chọn đơn vị</option>' + D.units.map(function (u) {
+          return '<option value="' + u.id + '"' + (u.status !== 'active' ? ' disabled' : '') + '>' + esc(u.name) + (u.status !== 'active' ? ' (ngừng hoạt động)' : '') + '</option>';
+        }).join('');
+        $('#x-owner').innerHTML = '<option value="">Chọn thành viên workspace</option>' + D.people.filter(function (p) { return p.invite === 'accepted' && !p.external; })
+          .map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + (p.id === me.id ? ' (bạn)' : '') + '</option>'; }).join('');
+        $('#f-exc').reset();
+        ['name', 'reason', 'unit', 'owner', 'start', 'end'].forEach(function (k) { setFieldError(k, null); });
+        var plan = D.planSummary();
+        $('#x-quota').textContent = 'Event ngoại lệ vẫn dùng 1 quota của gói. Còn ' + plan.remaining + '/' + plan.quota + ' Event.';
+        var full = plan.remaining <= 0;
+        UI.setDisabled($('#x-submit'), full ? 'Gói Planz đã hết quota Event' : null);
+        $('#x-submit-hint').hidden = !full;
+        $('#x-submit-hint').textContent = full ? 'Gói đã hết quota Event. Org Owner cần mua thêm quota trước khi tạo.' : '';
+        UI.openModal('m-exc');
+      }
+      function validateException() {
+        var v = { name: $('#x-name').value.trim(), reason: $('#x-reason').value.trim(), unit: $('#x-unit').value, owner: $('#x-owner').value, start: $('#x-start').value, end: $('#x-end').value, fund: $('input[name="x-fund"]:checked').value };
+        var err = {
+          name: v.name ? null : 'Nhập tên sự kiện.',
+          reason: v.reason ? null : 'Cần ghi lý do ngoại lệ.',
+          unit: v.unit ? null : 'Chọn đơn vị.',
+          owner: v.owner ? null : 'Chọn Event Owner.',
+          start: v.start ? null : 'Chọn ngày bắt đầu.',
+          end: !v.end ? 'Chọn ngày kết thúc.' : (v.start && v.end < v.start ? 'Ngày kết thúc không được trước ngày bắt đầu.' : null)
+        };
+        Object.keys(err).forEach(function (k) { setFieldError(k, err[k]); });
+        var firstBad = Object.keys(err).filter(function (k) { return err[k]; })[0];
+        if (firstBad) { $('input, select, textarea', $('[data-f="' + firstBad + '"]')).focus(); return null; }
+        return v;
+      }
+      function createException() {
+        var v = validateException();
+        if (!v) return;
+        var n = D.events.length + 1, me = D.currentUser(), at = nowIso();
+        var ev = {
+          id: 'ev-x' + n, code: 'EV-2026-0' + (13 + n - 8), name: v.name, unitId: v.unit, requestId: null, ownerId: v.owner, phase: 'planning',
+          start: v.start + 'T08:00', end: v.end + 'T17:00', venue: 'Chưa chọn', headcount: 0, fundSource: v.fund, allocation: 0, createdAt: D.TODAY,
+          templateId: null, modules: { league: false }, exception: true, exceptionReason: v.reason, limitPending: v.fund === 'fund'
+        };
+        D.events.push(ev);
+        D.eventMembers.push({ eventId: ev.id, personId: v.owner, role: 'owner', perms: D.eventMembers[0].perms, invite: 'accepted' });
+        D.audit.unshift({ id: 'au-x-' + ev.id, at: at, actorId: me.id, action: 'event.grant', target: ev.id, version: null, detail: 'Tạo Event ngoại lệ ' + ev.code + (ev.limitPending ? ', chờ Finance Officer duyệt hạn mức' : ', nguồn tự túc'), reason: v.reason });
+        UI.closeModal('m-exc');
+        UI.renderChrome();
+        rerender();
+        UI.toast('Đã tạo ' + ev.code + ' và dùng 1 quota. ' + (ev.limitPending ? 'Event đang chờ hạn mức từ Finance Officer.' : 'Nguồn tự túc, không cần hạn mức.'), 'success');
+      }
+
+      // ---------------- Finance: approve the limit ----------------
+      function openLimit(id) {
+        limitTarget = D.event(id);
+        var fund = D.fundSummary();
+        $('#m-limit-d').textContent = limitTarget.code + ' · ' + limitTarget.name + '. Event rời trạng thái chờ hạn mức sau khi bạn duyệt.';
+        $('#l-amount').value = '';
+        $('#l-amount-h').textContent = 'Không vượt phần quỹ còn phân bổ được: ' + D.fmtMoney(fund.remaining) + '.';
+        showLimitError(null);
+        UI.openModal('m-limit');
+      }
+      function showLimitError(msg) {
+        $('#l-amount-f').classList.toggle('has-error', !!msg);
+        $('#l-amount').setAttribute('aria-invalid', String(!!msg));
+        $('#l-amount-e').hidden = !msg; $('#l-amount-e').lastElementChild.textContent = msg || '';
+      }
+      function approveLimit() {
+        var amount = parseAmount($('#l-amount').value), fund = D.fundSummary();
+        var msg = amount === null ? 'Nhập hạn mức.' : amount > fund.remaining ? 'Hạn mức vượt phần quỹ còn phân bổ được (' + D.fmtMoney(fund.remaining) + ').' : null;
+        showLimitError(msg);
+        if (msg) { $('#l-amount').focus(); return; }
+        var ev = limitTarget, at = nowIso();
+        ev.allocation = amount; ev.limitPending = false;
+        D.fund.allocationChanges.push({ id: 'ac-' + Date.now(), eventId: ev.id, at: at, from: 0, to: amount, reason: 'Duyệt hạn mức Event ngoại lệ', by: D.currentUser().id });
+        D.audit.unshift({ id: 'au-l-' + Date.now(), at: at, actorId: D.currentUser().id, action: 'allocation.change', target: ev.id, version: null, detail: 'Duyệt hạn mức Event ngoại lệ ' + ev.code + ': ' + D.fmtMoney(amount), money: true });
+        UI.closeModal('m-limit');
+        rerender();
+        UI.toast('Đã duyệt hạn mức ' + D.fmtMoney(amount) + ' cho ' + ev.code + '. Audit đã ghi một dòng.', 'success');
+      }
+
+      function rerender() { UI.setRole(document.body.dataset.role); }
+
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest('#btn-exception, #x-submit, [data-limit], #l-submit');
+        if (!t) {
+          if (e.target.closest('tr[data-exc]') && !e.target.closest('a, button')) UI.toast('Event ngoại lệ chỉ tồn tại trong phiên demo của trang này, chưa mở được trang chi tiết.', 'info');
+          return;
+        }
+        if (t.id === 'btn-exception') openException();
+        else if (t.id === 'x-submit') createException();
+        else if (t.id === 'l-submit') approveLimit();
+        else if (t.dataset.limit) openLimit(t.dataset.limit);
+      });
+      document.addEventListener('focusout', function (e) { if (e.target.id === 'l-amount') e.target.value = fmtNum(parseAmount(e.target.value)); });
+    })();
+  </script>
+</body>
+</html>

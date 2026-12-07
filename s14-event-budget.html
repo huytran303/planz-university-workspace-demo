@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ngân sách Event · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body data-screen="s14" data-event="ev-02">
+
+  <div class="page" data-state-root data-skeleton="cards">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="wallet"></span>
+        <div><h2 class="page-title">Ngân sách Event</h2><p class="page-subtitle" id="subtitle"></p></div>
+      </div>
+      <div class="page-header__actions">
+        <button type="button" class="btn btn--outline" id="btn-adjust" data-roles="finance" hidden><span data-icon="banknote"></span>Điều chỉnh hạn mức</button>
+        <button type="button" class="btn" id="btn-add" hidden><span data-icon="plus"></span>Thêm expense</button>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack">
+      <div id="banners" class="stack stack--sm"></div>
+      <div class="grid grid--3" id="stats"></div>
+
+        <section class="stack" id="scope" aria-labelledby="ex-h">
+          <div class="toolbar">
+            <h3 class="section-title" id="ex-h" style="margin:0">Expense</h3>
+            <div class="toolbar__filters" data-filter="status" role="group" aria-label="Lọc theo trạng thái" id="status-pills"></div>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th scope="col" class="col-title">Hạng mục</th><th scope="col" class="col-num">Số tiền</th><th scope="col">Trạng thái</th><th scope="col">Người tạo</th><th scope="col">Thời điểm</th><th scope="col">Chứng từ</th><th scope="col" id="th-act"><span class="sr-only">Thao tác</span></th></tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <div class="table-foot">
+            <p class="text-xs muted">Chỉ dòng Đã ghi được tính vào Total Expense. Void giữ dòng kèm lý do, không xóa.</p>
+            <div data-pagination></div>
+          </div>
+        </section>
+
+        <div class="grid grid--2" style="align-items:start">
+          <section class="card" aria-labelledby="hist-h">
+            <div class="card__head"><h3 class="card__title" id="hist-h"><span data-icon="history"></span>Lịch sử hạn mức</h3></div>
+            <ol class="timeline" id="history"></ol>
+          </section>
+          <section class="card card--box" aria-labelledby="doc-h">
+            <h3 class="card__title" id="doc-h" style="margin-bottom:6px"><span data-icon="folder"></span>Chứng từ</h3>
+            <p class="text-sm">Chứng từ để ở tab Tệp. Khi ghi expense, bạn có thể liên kết một tệp đã tải lên; không bắt buộc.</p>
+            <a class="link text-sm" id="link-files" href="#">Mở tab Tệp</a>
+          </section>
+        </div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="banknote"></span></div>
+        <p class="state-block__title">Event chưa có expense nào</p>
+        <p class="state-block__text">Total Expense đang là 0. Người quản lý tài chính ghi expense khi phát sinh chi.</p>
+        <button type="button" class="btn" id="btn-add-empty" hidden><span data-icon="plus"></span>Thêm expense</button>
+        <p class="hint" id="empty-hint" style="margin-top:10px"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add expense -->
+  <div class="overlay" id="m-add" role="dialog" aria-modal="true" aria-labelledby="m-add-t" hidden>
+    <div class="modal">
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-add-t">Thêm expense</h2><p class="modal__desc" id="m-add-d"></p></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <div class="stack stack--sm">
+        <div class="field" data-f="cat"><label class="label" for="a-cat">Hạng mục<span class="req" aria-hidden="true">*</span></label><input class="input" id="a-cat" placeholder="Ví dụ: Thuê máy phát điện dự phòng"><p class="error-text" role="alert" hidden><span data-icon="alert-triangle"></span><span></span></p></div>
+        <div class="field" data-f="amount"><label class="label" for="a-amount">Số tiền<span class="req" aria-hidden="true">*</span></label><div class="input-affix"><input class="input num" id="a-amount" inputmode="numeric" aria-describedby="a-amount-h"><span class="input-affix__suffix">₫</span></div><p class="hint" id="a-amount-h"></p><p class="error-text" role="alert" hidden><span data-icon="alert-triangle"></span><span></span></p></div>
+        <div class="field"><label class="label" for="a-file">Liên kết chứng từ</label><select class="select" id="a-file" aria-describedby="a-file-h"></select><p class="hint" id="a-file-h">Không bắt buộc. Chứng từ tải lên ở tab Tệp.</p></div>
+      </div>
+      <div class="modal__foot">
+        <button type="button" class="btn btn--outline" data-close-modal>Hủy</button>
+        <button type="button" class="btn btn--outline" id="a-draft">Lưu nháp</button>
+        <button type="button" class="btn" id="a-record"><span data-icon="check"></span>Ghi expense</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Finance Officer: adjust the Event limit -->
+  <div class="overlay" id="m-adj" role="dialog" aria-modal="true" aria-labelledby="m-adj-t" hidden>
+    <div class="modal">
+      <div class="modal__head">
+        <div><h2 class="modal__title" id="m-adj-t">Điều chỉnh hạn mức</h2><p class="modal__desc" id="m-adj-d"></p></div>
+        <button type="button" class="modal__close" data-close-modal aria-label="Đóng"><span data-icon="x"></span></button>
+      </div>
+      <dl class="dl" id="adj-facts" style="grid-template-columns:1fr auto;font-size:13px;margin-bottom:12px"></dl>
+      <div class="stack stack--sm">
+        <div class="field" data-f="limit"><label class="label" for="j-limit">Hạn mức mới<span class="req" aria-hidden="true">*</span></label><div class="input-affix"><input class="input num" id="j-limit" inputmode="numeric" aria-describedby="j-limit-h"><span class="input-affix__suffix">₫</span></div><p class="hint" id="j-limit-h"></p><p class="error-text" role="alert" hidden><span data-icon="alert-triangle"></span><span></span></p></div>
+        <div class="field" data-f="reason"><label class="label" for="j-reason">Lý do<span class="req" aria-hidden="true">*</span></label><textarea class="textarea" id="j-reason" placeholder="Ví dụ: Thêm 20 gian hàng đăng ký muộn"></textarea><p class="error-text" role="alert" hidden><span data-icon="alert-triangle"></span><span></span></p></div>
+      </div>
+      <p class="hint" style="margin-top:8px">Thao tác được ghi audit cùng lý do.</p>
+      <div class="modal__foot">
+        <button type="button" class="btn btn--outline" data-close-modal>Hủy</button>
+        <button type="button" class="btn" id="j-save">Lưu hạn mức</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$, $$ = UI.$$;
+      var PILLS = [['Tất cả', '', true], ['Đã ghi', 'recorded'], ['Nháp', 'draft'], ['Đã void', 'void']];
+      var table = null;
+
+      function nowIso() { var d = new Date(); return D.TODAY + 'T' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+      function fmtNum(n) { return n === null || isNaN(n) ? '' : String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+      function parseAmount(v) { var s = String(v).replace(/[^\d]/g, ''); return s === '' ? null : parseInt(s, 10); }
+      function setFieldError(key, msg) {
+        var f = $('[data-f="' + key + '"]'), input = $('input, textarea', f), e = $('.error-text', f);
+        f.classList.toggle('has-error', !!msg); input.setAttribute('aria-invalid', String(!!msg));
+        e.hidden = !msg; e.lastElementChild.textContent = msg || '';
+      }
+      function ev() { return UI.event; }
+      function evExpenses() { return D.expenses.filter(function (x) { return x.eventId === ev().id; }).sort(function (a, b) { return a.at > b.at ? -1 : 1; }); }
+      // Finance managers: workspace Finance Officer, or the Event's "Finance quản lý" permission.
+      function canManage() { var m = D.eventMember(ev().id, D.currentUser().id); return D.can('expense.manage') || !!(m && m.perms.finance_manage); }
+      function isFinanceOfficer() { return document.body.dataset.role === 'finance'; }
+      // Reasons that block writing any expense on this Event (S14 "Chặn").
+      function writeBlocks() {
+        var e = ev(), out = [];
+        if (e.phase === 'closed_financial') out.push('Event đã đóng tài chính, không ghi hay void expense nữa.');
+        if (e.fundSource === 'self') out.push('Yêu cầu gốc dùng nguồn tự túc, không ghi expense từ quỹ trường.');
+        return out;
+      }
+      function adjustBlocks() {
+        var e = ev(), out = [];
+        if (e.phase === 'closed_financial') out.push('Event đã đóng tài chính, hạn mức không đổi được nữa.');
+        if (e.fundSource === 'self') out.push('Nguồn tự túc: hạn mức quỹ trường giữ bằng 0.');
+        return out;
+      }
+
+      // ---------------- Render ----------------
+      function renderStats(f) {
+        var e = ev(), pct = f.budget ? Math.min(100, Math.round(f.expense / f.budget * 100)) : 0, low = f.budget && f.available / f.budget * 100 < D.workspace.policy.lowAvailableWarningPct;
+        var recordedCount = evExpenses().filter(function (x) { return x.status === 'recorded'; }).length;
+        $('#stats').innerHTML =
+          '<div class="stat"><span class="stat__icon stat__icon--green"><span data-icon="wallet"></span></span><span style="min-width:0"><span class="stat__label" style="display:block">Total Budget</span><span class="stat__value stat__value--money" style="display:block">' + D.fmtMoney(f.budget) + '</span><span class="stat__sub" style="display:block">' + (e.fundSource === 'self' ? 'Nguồn tự túc, hạn mức quỹ trường bằng 0' : 'Hạn mức đã cấp từ quỹ workspace') + '</span></span></div>' +
+          '<div class="stat"><span class="stat__icon stat__icon--yellow"><span data-icon="banknote"></span></span><span style="min-width:0"><span class="stat__label" style="display:block">Total Expense</span><span class="stat__value stat__value--money" style="display:block">' + D.fmtMoney(f.expense) + '</span><span class="stat__sub" style="display:block">' + recordedCount + ' dòng đã ghi' + (f.draftCount ? ' · ' + f.draftCount + ' nháp ' + D.fmtMoney(f.draft) + ' chưa tính' : '') + '</span></span></div>' +
+          '<div class="stat"><span class="stat__icon stat__icon--blue"><span data-icon="circle-check"></span></span><span style="min-width:0;flex:1"><span class="stat__label" style="display:block">Available</span><span class="stat__value stat__value--money" style="display:block">' + D.fmtMoney(f.available) + '</span>' +
+          '<span class="progress' + (low ? ' progress--danger' : ' progress--green') + '" style="display:block;margin-top:8px" role="progressbar" aria-label="Đã dùng ' + pct + '% hạn mức" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><span class="progress__bar" style="display:block;width:' + pct + '%"></span></span>' +
+          '<span class="stat__sub" style="display:block">Đã dùng ' + pct + '% hạn mức' + (low ? ', dưới mốc cảnh báo ' + D.workspace.policy.lowAvailableWarningPct + '%' : '') + '</span></span></div>';
+      }
+
+      function renderBanners(manage) {
+        var e = ev(), out = [];
+        // These banners are the visible reasons for the disabled Add/Adjust buttons (tooltips carry the short form).
+        if (e.phase === 'closed_financial') out.push('<div class="alert"><span data-icon="lock"></span><div><p class="alert__title">Event đã đóng tài chính</p><p>' + esc(D.person(e.closing.financialClosedBy).name) + ' đóng lúc ' + D.fmtDateTime(e.closing.financialClosedAt) + '. Phần hạn mức chưa dùng đã trả về quỹ. Không ghi, void expense hay đổi hạn mức nữa.</p></div></div>');
+        if (e.fundSource === 'self') out.push('<div class="alert alert--info"><span data-icon="info"></span><span>Yêu cầu gốc chọn nguồn tự túc. Hạn mức quỹ trường giữ bằng 0 và không ghi expense từ quỹ trường cho Event này.</span></div>');
+        if (!manage) out.push('<div class="alert alert--info"><span data-icon="eye"></span><span>Bạn có quyền xem tài chính của Event này. Thêm hoặc void expense cần quyền Finance quản lý.</span></div>');
+        $('#banners').innerHTML = out.join('');
+      }
+
+      function renderRows(manage) {
+        var blocked = writeBlocks().length > 0, list = evExpenses();
+        $('#status-pills').innerHTML = PILLS.map(function (p) {
+          var n = list.filter(function (x) { return !p[1] || x.status === p[1]; }).length;
+          return '<button type="button" class="pill' + (p[2] ? ' is-active' : '') + '" data-value="' + p[1] + '"' + (p[2] ? ' data-default' : '') + ' aria-pressed="' + !!p[2] + '">' + p[0] + '<span class="pill__count">' + n + '</span></button>';
+        }).join('');
+        var showAct = manage && !blocked;
+        $('#th-act').hidden = !showAct;
+        $('#rows').innerHTML = list.map(function (x) {
+          var file = x.fileId && D.byId(D.files, x.fileId);
+          var act = '';
+          if (showAct && x.status === 'recorded') act = '<button type="button" class="btn btn--sm btn--danger-outline" data-void="' + x.id + '">Void</button>';
+          if (showAct && x.status === 'draft') act = '<button type="button" class="btn btn--sm btn--outline" data-record="' + x.id + '"><span data-icon="check"></span>Ghi</button>';
+          return '<tr data-row data-f-status="' + x.status + '"' + (x.status === 'void' ? ' class="is-muted"' : '') + '>' +
+            '<td><div class="cell-title">' + esc(x.category) + '</div>' + (x.vendorId ? '<div class="cell-sub">' + esc(D.byId(D.vendors, x.vendorId).name) + '</div>' : '') + (x.voidReason ? '<div class="cell-sub">Lý do void: ' + esc(x.voidReason) + '</div>' : '') + '</td>' +
+            '<td class="num nowrap">' + (x.status === 'void' ? '<s>' + D.fmtMoney(x.amount) + '</s>' : D.fmtMoney(x.amount)) + '</td>' +
+            '<td>' + D.badge('expense', x.status) + '</td>' +
+            '<td>' + D.personChip(x.by) + '</td>' +
+            '<td class="nowrap">' + D.fmtDateTime(x.at) + '</td>' +
+            '<td>' + (file ? '<a class="link" href="' + UI.eventHref('s15-event-files.html') + '"><span class="row" style="gap:4px"><span data-icon="link" data-icon-class="icon--sm"></span>' + esc(file.name) + '</span></a>' : '<span class="muted">—</span>') + '</td>' +
+            (showAct ? '<td>' + act + '</td>' : '') + '</tr>';
+        }).join('');
+        if (!table) table = UI.bindTable('#scope', { pageSize: 8, emptyText: 'Event chưa có expense nào.' });
+        else table.reset();
+        return list.length;
+      }
+
+      function renderHistory() {
+        var e = ev(), rq = D.request(e.requestId), rows = [];
+        var changes = D.fund.allocationChanges.filter(function (c) { return c.eventId === e.id; }).sort(function (a, b) { return a.at > b.at ? -1 : 1; });
+        changes.forEach(function (c) {
+          rows.push('<li class="timeline__item timeline__item--success"><span class="timeline__marker"><span data-icon="banknote"></span></span><div class="timeline__body"><div class="timeline__head"><span class="timeline__title">' + D.fmtMoney(c.from) + ' → ' + D.fmtMoney(c.to) + '</span></div><p class="timeline__meta">' + esc(D.person(c.by).name) + ' · ' + D.fmtDateTime(c.at) + '</p><div class="timeline__note">' + esc(c.reason) + '</div></div></li>');
+        });
+        var first = changes.length ? changes[changes.length - 1].from : e.allocation;
+        rows.push('<li class="timeline__item timeline__item--muted"><span class="timeline__marker"><span data-icon="calendar-days"></span></span><div class="timeline__body"><div class="timeline__head"><span class="timeline__title">Cấp Event · ' + D.fmtMoney(first) + '</span></div><p class="timeline__meta">' + D.fmtDate(e.createdAt) + ' · từ yêu cầu <a class="link" href="s09-request-detail.html?id=' + rq.id + '">' + rq.code + '</a></p></div></li>');
+        $('#history').innerHTML = rows.join('');
+        $('#link-files').href = UI.eventHref('s15-event-files.html');
+      }
+
+      UI.render(function (ctx) {
+        var e = ev();
+        if (!e) return;
+        if (!D.canSeeEventMoney(e.id)) { UI.setState('forbidden'); return; }   // tab is hidden too; direct links land here
+        if (UI.getState() === 'forbidden') UI.setState('data');
+        var manage = canManage(), f = D.eventFinance(e), blocks = writeBlocks(), adj = adjustBlocks();
+        $('#subtitle').textContent = 'Số hạn mức đến từ quỹ workspace năm học ' + D.workspace.academicYear + '.';
+        $('#btn-add').hidden = !manage; $('#btn-add-empty').hidden = !manage;
+        UI.setDisabled($('#btn-add'), blocks[0] || null);
+        UI.setDisabled($('#btn-add-empty'), blocks[0] || null);
+        $('#empty-hint').textContent = manage ? blocks.join(' ') : '';
+        $('#btn-adjust').hidden = !isFinanceOfficer();
+        UI.setDisabled($('#btn-adjust'), adj[0] || null);
+        renderStats(f); renderBanners(manage); renderHistory();
+        renderRows(manage);   // no rows: the table says so and the totals stay visible (demo bar "Trống" shows the full empty state)
+      });
+      function rerender(msg, type) { UI.setRole(document.body.dataset.role); if (msg) UI.toast(msg, type); }
+
+      // ---------------- Add expense ----------------
+      function openAdd() {
+        var e = ev(), f = D.eventFinance(e);
+        $('#m-add-d').textContent = e.code + ' · Available hiện tại ' + D.fmtMoney(f.available);
+        $('#a-cat').value = ''; $('#a-amount').value = '';
+        $('#a-amount-h').textContent = 'Ghi expense không được làm Available âm. Lưu nháp thì chưa trừ Available.';
+        $('#a-file').innerHTML = '<option value="">Không liên kết</option>' + D.files.filter(function (x) { return x.eventId === e.id; }).map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join('');
+        setFieldError('cat', null); setFieldError('amount', null);
+        UI.openModal('m-add');
+      }
+      function overLimitMsg(amount) {
+        var f = D.eventFinance(ev());
+        return amount > f.available ? 'Expense này làm Available âm (còn ' + D.fmtMoney(f.available) + '). Finance Officer cần điều chỉnh hạn mức trước, hoặc lưu nháp.' : null;
+      }
+      function submitAdd(record) {
+        var cat = $('#a-cat').value.trim(), amount = parseAmount($('#a-amount').value);
+        var errCat = cat ? null : 'Nhập hạng mục.';
+        var errAmt = !amount ? 'Nhập số tiền lớn hơn 0.' : (record ? overLimitMsg(amount) : null);
+        setFieldError('cat', errCat); setFieldError('amount', errAmt);
+        if (errCat || errAmt) { (errCat ? $('#a-cat') : $('#a-amount')).focus(); return; }
+        var e = ev(), me = D.currentUser().id, at = nowIso();
+        var x = { id: 'ex-' + Date.now(), eventId: e.id, category: cat, amount: amount, status: record ? 'recorded' : 'draft', by: me, at: at, fileId: $('#a-file').value || undefined };
+        D.expenses.push(x);
+        D.audit.unshift({ id: 'au-e-' + Date.now(), at: at, actorId: me, action: 'expense.create', target: e.id, version: null, detail: (record ? 'Ghi expense ' : 'Tạo expense nháp ') + D.fmtMoney(amount), money: true });
+        UI.closeModal('m-add');
+        rerender(record ? 'Đã ghi expense ' + D.fmtMoney(amount) + '. Available còn ' + D.fmtMoney(D.eventFinance(e).available) + '.' : 'Đã lưu nháp. Nháp chưa trừ Available.', 'success');
+      }
+
+      // ---------------- Record draft / void ----------------
+      function recordDraft(id) {
+        var x = D.byId(D.expenses, id), msg = overLimitMsg(x.amount);
+        if (msg) { UI.toast(msg, 'error'); return; }
+        UI.confirm({ title: 'Ghi expense "' + esc(x.category) + '"?', body: D.fmtMoney(x.amount) + ' sẽ được tính vào Total Expense và trừ Available.', confirmText: 'Ghi expense', icon: 'banknote' }).then(function (res) {
+          if (!res.ok) return;
+          var at = nowIso();
+          x.status = 'recorded';
+          D.audit.unshift({ id: 'au-r-' + Date.now(), at: at, actorId: D.currentUser().id, action: 'expense.create', target: ev().id, version: null, detail: 'Ghi expense ' + D.fmtMoney(x.amount) + ' từ nháp', money: true });
+          rerender('Đã ghi expense ' + D.fmtMoney(x.amount) + '.', 'success');
+        });
+      }
+      function voidExpense(id) {
+        var x = D.byId(D.expenses, id);
+        UI.confirm({ title: 'Void expense "' + esc(x.category) + '"?', body: 'Dòng vẫn được giữ với trạng thái Đã void và lý do của bạn. ' + D.fmtMoney(x.amount) + ' được cộng lại vào Available.', danger: true, requireReason: true, reasonLabel: 'Lý do void', reasonPlaceholder: 'Ví dụ: Nhập trùng với dòng đã ghi', confirmText: 'Void' }).then(function (res) {
+          if (!res.ok) return;
+          var at = nowIso();
+          x.status = 'void'; x.voidReason = res.reason;
+          D.audit.unshift({ id: 'au-v-' + Date.now(), at: at, actorId: D.currentUser().id, action: 'expense.void', target: ev().id, version: null, detail: 'Void ' + D.fmtMoney(x.amount), reason: res.reason, money: true });
+          rerender('Đã void ' + D.fmtMoney(x.amount) + '. Dòng vẫn còn trong bảng, audit đã ghi.', 'info');
+        });
+      }
+
+      // ---------------- Adjust limit (Finance Officer) ----------------
+      function openAdjust() {
+        var e = ev(), f = D.eventFinance(e), fund = D.fundSummary();
+        $('#m-adj-d').textContent = e.code + ' · ' + e.name;
+        $('#adj-facts').innerHTML = '<dt>Hạn mức hiện tại</dt><dd class="num">' + D.fmtMoney(e.allocation) + '</dd><dt>Total Expense đã ghi</dt><dd class="num">' + D.fmtMoney(f.expense) + '</dd><dt>Quỹ còn phân bổ được</dt><dd class="num">' + D.fmtMoney(fund.remaining) + '</dd>';
+        $('#j-limit').value = fmtNum(e.allocation); $('#j-reason').value = '';
+        $('#j-limit-h').textContent = 'Từ ' + D.fmtMoney(f.expense) + ' đến ' + D.fmtMoney(e.allocation + fund.remaining) + '.';
+        setFieldError('limit', null); setFieldError('reason', null);
+        UI.openModal('m-adj');
+      }
+      function saveAdjust() {
+        var e = ev(), f = D.eventFinance(e), fund = D.fundSummary();
+        var to = parseAmount($('#j-limit').value), reason = $('#j-reason').value.trim();
+        var errL = to === null ? 'Nhập hạn mức mới.'
+          : to === e.allocation ? 'Hạn mức mới đang bằng hạn mức hiện tại.'
+          : to < f.expense ? 'Không thấp hơn Total Expense đã ghi (' + D.fmtMoney(f.expense) + '), Available sẽ âm.'
+          : to - e.allocation > fund.remaining ? 'Phần tăng vượt quỹ còn phân bổ được (' + D.fmtMoney(fund.remaining) + ').' : null;
+        var errR = reason ? null : 'Cần ghi lý do điều chỉnh.';
+        setFieldError('limit', errL); setFieldError('reason', errR);
+        if (errL || errR) { (errL ? $('#j-limit') : $('#j-reason')).focus(); return; }
+        var at = nowIso(), from = e.allocation, me = D.currentUser().id;
+        e.allocation = to;
+        D.fund.allocationChanges.push({ id: 'ac-' + Date.now(), eventId: e.id, at: at, from: from, to: to, reason: reason, by: me });
+        D.audit.unshift({ id: 'au-a-' + Date.now(), at: at, actorId: me, action: 'allocation.change', target: e.id, version: null, detail: 'Hạn mức ' + D.fmtMoney(from) + ' → ' + D.fmtMoney(to), reason: reason, money: true });
+        UI.closeModal('m-adj');
+        rerender('Đã đổi hạn mức ' + D.fmtMoney(from) + ' → ' + D.fmtMoney(to) + '. Audit đã ghi một dòng.', 'success');
+      }
+
+      document.addEventListener('click', function (e) {
+        var t;
+        if (e.target.closest('#btn-add, #btn-add-empty')) openAdd();
+        else if (e.target.closest('#a-draft')) submitAdd(false);
+        else if (e.target.closest('#a-record')) submitAdd(true);
+        else if ((t = e.target.closest('[data-void]'))) voidExpense(t.dataset.void);
+        else if ((t = e.target.closest('[data-record]'))) recordDraft(t.dataset.record);
+        else if (e.target.closest('#btn-adjust')) openAdjust();
+        else if (e.target.closest('#j-save')) saveAdjust();
+      });
+      document.addEventListener('input', function (e) {
+        if (e.target.id === 'a-amount') { var a = parseAmount(e.target.value); setFieldError('amount', a ? overLimitMsg(a) : null); }
+      });
+      document.addEventListener('focusout', function (e) { if (e.target.id === 'a-amount' || e.target.id === 'j-limit') e.target.value = fmtNum(parseAmount(e.target.value)); });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Landing Page · Planz University Workspace</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .lp-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+    .lp-preview-card { position: sticky; top: 16px; }
+    .lp-frame { border: 1px solid var(--color-stroke2-app); border-radius: var(--radius-lg); background: #fff; overflow: auto; max-height: 640px; }
+    .lp-frame__bar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--color-stroke1-app); background: var(--color-box-app); font-size: 12px; color: var(--color-icon2-app); }
+    .lp-page { padding: 20px 24px 28px; display: flex; flex-direction: column; gap: 14px; }
+    .lp-banner { aspect-ratio: 16 / 5; border-radius: var(--radius-md); background: var(--color-violet-app); display: grid; place-items: center; color: var(--color-body-app); font-size: 12px; text-align: center; }
+    .lp-page h3 { margin: 0; font-size: 22px; line-height: 1.3; color: var(--color-ink-app); }
+    .lp-page p { margin: 0; font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .lp-section h4 { margin: 0 0 4px; font-size: 15px; color: var(--color-ink-app); }
+    .lp-cta { align-self: flex-start; pointer-events: none; }
+    .sec-item { border: 1px solid var(--color-stroke2-app); border-radius: var(--radius-lg); padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--color-box-app); }
+    .sec-item .textarea { min-height: 64px; }
+    .banner-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .public-box { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  </style>
+</head>
+<body data-screen="s18" data-event="ev-01">
+
+  <div class="page" data-state-root data-skeleton="detail">
+    <div class="page-header">
+      <div class="page-header__main">
+        <span class="page-header__icon" data-icon="globe"></span>
+        <div>
+          <h2 class="page-title">Landing Page</h2>
+          <p class="page-subtitle">Một trang landing cho mỗi Event. Chỉ bản đã duyệt và đã publish mới ra trang công khai.</p>
+        </div>
+      </div>
+    </div>
+
+    <div data-state-view="data" class="stack">
+      <div id="banners" class="stack stack--sm"></div>
+
+      <section class="card card--flat" aria-labelledby="pub-h">
+        <div class="public-box" id="public"></div>
+      </section>
+
+      <div class="lp-layout">
+        <section class="card card--flat" aria-labelledby="ed-h">
+          <div class="card__head"><h3 class="card__title" id="ed-h"><span data-icon="pencil"></span>Soạn nội dung</h3><span class="card__subtitle" id="ed-sub"></span></div>
+          <form class="form" id="editor" novalidate>
+            <fieldset id="ed-fields" style="border:0;padding:0;margin:0;min-width:0" class="stack">
+              <div class="field" id="f-title">
+                <label class="label" for="lp-title">Tiêu đề<span class="req" aria-hidden="true">*</span></label>
+                <input class="input" id="lp-title" data-w="title" aria-describedby="lp-title-e">
+                <p class="error-text" id="lp-title-e" role="alert" hidden><span data-icon="alert-triangle"></span>Nhập tiêu đề trang.</p>
+              </div>
+              <div class="field">
+                <label class="label" for="lp-desc">Mô tả</label>
+                <textarea class="textarea" id="lp-desc" data-w="desc" placeholder="Giới thiệu ngắn về sự kiện"></textarea>
+              </div>
+              <div class="field">
+                <span class="label" id="lp-banner-l">Banner</span>
+                <div class="banner-row">
+                  <span class="text-sm" id="lp-banner-name"></span>
+                  <label class="btn btn--outline btn--sm" id="lp-banner-btn"><span data-icon="upload"></span><span id="lp-banner-btn-t">Chọn ảnh</span><input type="file" id="lp-banner" accept="image/*" class="sr-only" aria-labelledby="lp-banner-l lp-banner-btn-t"></label>
+                  <button type="button" class="btn btn--ghost btn--sm" id="lp-banner-rm">Gỡ ảnh</button>
+                </div>
+              </div>
+              <div class="field">
+                <span class="label">Các section</span>
+                <div class="stack stack--sm" id="sections"></div>
+                <button type="button" class="btn btn--outline btn--sm" id="sec-add" style="align-self:flex-start"><span data-icon="plus"></span>Thêm section</button>
+              </div>
+              <div class="form-grid">
+                <div class="field">
+                  <label class="label" for="lp-cta-label">Nhãn nút CTA</label>
+                  <input class="input" id="lp-cta-label" data-w="ctaLabel" placeholder="Ví dụ: Đăng ký tham dự">
+                </div>
+                <div class="field" id="f-cta">
+                  <label class="label" for="lp-cta-url">Liên kết CTA</label>
+                  <input class="input" id="lp-cta-url" data-w="ctaUrl" inputmode="url" placeholder="https://" aria-describedby="lp-cta-e">
+                  <p class="error-text" id="lp-cta-e" role="alert" hidden><span data-icon="alert-triangle"></span>Liên kết phải bắt đầu bằng http:// hoặc https://</p>
+                </div>
+              </div>
+            </fieldset>
+            <div class="form-actions" id="ed-actions">
+              <button type="button" class="btn btn--outline" id="btn-save">Lưu nháp</button>
+              <button type="button" class="btn" id="btn-submit"><span data-icon="send"></span>Gửi duyệt</button>
+            </div>
+            <p class="hint" id="ed-hint"></p>
+          </form>
+        </section>
+
+        <section class="card card--flat lp-preview-card" aria-labelledby="pv-h">
+          <div class="card__head">
+            <h3 class="card__title" id="pv-h"><span data-icon="eye"></span>Xem trước</h3>
+            <label class="sr-only" for="pv-source">Nguồn xem trước</label>
+            <select class="pill" id="pv-source"></select>
+          </div>
+          <div class="lp-frame">
+            <div class="lp-frame__bar"><span data-icon="globe" data-icon-class="icon--sm"></span><span id="pv-url"></span></div>
+            <div class="lp-page" id="preview"></div>
+          </div>
+        </section>
+      </div>
+
+      <section class="card card--flat" aria-labelledby="ver-h">
+        <div class="card__head"><h3 class="card__title" id="ver-h"><span data-icon="history"></span>Lịch sử phiên bản</h3><span class="card__subtitle">Duyệt và publish gắn với đúng số bản</span></div>
+        <ol class="timeline" id="versions"></ol>
+      </section>
+
+      <div class="demo-sim" id="sim-box">
+        <span class="demo-sim__label"><span data-icon="info" data-icon-class="icon--sm"></span>Mô phỏng</span>
+        <span>Quyền Landing của bạn trong Event:</span>
+        <div class="segmented" role="radiogroup" aria-label="Giả lập quyền Landing">
+          <label><input type="radio" name="sim-level" value="" checked><span>Theo dữ liệu</span></label>
+          <label><input type="radio" name="sim-level" value="manage"><span>Quản lý</span></label>
+          <label><input type="radio" name="sim-level" value="view"><span>Xem</span></label>
+        </div>
+      </div>
+    </div>
+
+    <div data-state-view="empty">
+      <div class="state-block">
+        <div class="state-block__icon"><span data-icon="globe"></span></div>
+        <p class="state-block__title">Event chưa có trang landing</p>
+        <p class="state-block__text" id="empty-text"></p>
+        <button type="button" class="btn" id="btn-start"><span data-icon="pencil"></span>Bắt đầu soạn</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/shell.js"></script>
+  <script>
+    (function () {
+      var D = DEMO, esc = D.escapeHtml, $ = UI.$;
+      var URL_RE = /^https?:\/\/\S+$/i;
+      var TONE = { draft: 'muted', pending: 'pending', approved: 'success', published: 'success', superseded: 'muted', rejected: 'danger', unpublished: 'muted' };
+      var ICON = { draft: 'pencil', pending: 'hourglass', approved: 'badge-check', published: 'globe', superseded: 'history', rejected: 'x', unpublished: 'circle-dashed' };
+      D.status.landing.unpublished = D.status.landing.unpublished || { label: 'Đã gỡ công khai', tone: 'muted' };
+      D.auditActions['landing.approve'] = D.auditActions['landing.approve'] || 'Duyệt landing';
+      D.auditActions['landing.reject'] = D.auditActions['landing.reject'] || 'Trả lại landing';
+      D.auditActions['landing.unpublish'] = D.auditActions['landing.unpublish'] || 'Gỡ công khai landing';
+
+      // Page-local content of the seeded versions (data.js only stores titles).
+      var CTA = 'https://sukien.dhthienha.edu.vn/gio-mua-dong/dang-ky';
+      var SEED = {
+        'lp-01-v1': { desc: 'Đêm nhạc ngoài trời chào mùa đông của Ban Văn nghệ.', banner: 'banner-gio-mua-dong.jpg', sections: [{ h: 'Thời gian và địa điểm', body: '18:30, 18/12/2026 · Sân trung tâm' }], ctaLabel: 'Đăng ký tham dự', ctaUrl: CTA },
+        'lp-01-v2': { desc: 'Đêm nhạc ngoài trời chào mùa đông của Ban Văn nghệ. Vào cửa tự do cho sinh viên.', banner: 'banner-gio-mua-dong.jpg', sections: [{ h: 'Thời gian và địa điểm', body: '18:30, 18/12/2026 · Sân trung tâm' }, { h: 'Chương trình', body: 'Mở màn hợp xướng, ba ban nhạc sinh viên, giao lưu khách mời.' }], ctaLabel: 'Đăng ký tham dự', ctaUrl: CTA },
+        'lp-01-v3': { desc: 'Đêm nhạc ngoài trời chào mùa đông của Ban Văn nghệ. Vào cửa tự do cho sinh viên.', banner: 'banner-line-up.jpg', sections: [{ h: 'Thời gian và địa điểm', body: '18:30, 18/12/2026 · Sân trung tâm' }, { h: 'Line-up chính thức', body: 'Hợp xướng Thiên Hà, ban nhạc Mùa Gió, ban nhạc Lặng, nghệ sĩ khách mời.' }, { h: 'Lưu ý', body: 'Mang áo ấm. Không mang đồ uống có cồn vào sân.' }], ctaLabel: 'Đăng ký tham dự', ctaUrl: CTA }
+      };
+      D.landingVersions.forEach(function (v) { if (!v.content) v.content = SEED[v.id] || { desc: '', banner: '', sections: [], ctaLabel: '', ctaUrl: '' }; });
+
+      var ev = null, me = null, lv = null, simLevel = '', started = {}, autoEmpty = false;
+      var work = null, workEv = null, dirty = false, pvSource = 'work';
+
+      function nowIso() { var d = new Date(); return D.TODAY + 'T' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+      function clone(o) { return JSON.parse(JSON.stringify(o)); }
+      function versions() { return D.landingVersions.filter(function (v) { return v.eventId === ev.id; }).sort(function (a, b) { return b.v - a.v; }); }
+      function latest() { return versions()[0] || null; }
+      function published() { return versions().filter(function (v) { return v.status === 'published'; })[0] || null; }
+      function isLead(role) { return role === 'admin' || role === 'coordinator' || role === 'orgowner'; }
+      // Landing level for this user in this Event: manage | view | lead (workspace role outside the Event) | none.
+      function level(ctx) {
+        var m = D.eventMember(ev.id, me.id);
+        if (m) return simLevel || m.perms.landing;
+        return isLead(ctx.role) ? 'lead' : 'none';
+      }
+      function canManage() { return lv === 'manage'; }
+      function canDecide(v) { return D.can('gate.coord') && v.status === 'pending' && v.by !== me.id; }
+      function slug() { return 'sukien.dhthienha.edu.vn/' + ev.code.toLowerCase(); }
+
+      // ---------------- Working copy ----------------
+      function loadWork() {
+        var l = latest();
+        work = l ? Object.assign({ title: l.title }, clone(l.content)) : { title: ev.name, desc: '', banner: '', sections: [{ h: 'Thời gian và địa điểm', body: D.fmtRange(ev.start, ev.end) + ' · ' + ev.venue }], ctaLabel: '', ctaUrl: '' };
+        workEv = ev.id; dirty = false;
+      }
+      function fillEditor() {
+        $('#lp-title').value = work.title; $('#lp-desc').value = work.desc;
+        $('#lp-cta-label').value = work.ctaLabel; $('#lp-cta-url').value = work.ctaUrl;
+        renderBanner(); renderSections(); clearErrors();
+      }
+      function renderBanner() {
+        $('#lp-banner-name').innerHTML = work.banner ? '<span class="chip"><span data-icon="file-text" data-icon-class="icon--sm"></span>' + esc(work.banner) + '</span>' : '<span class="muted">Chưa có ảnh</span>';
+        $('#lp-banner-btn-t').textContent = work.banner ? 'Đổi ảnh' : 'Chọn ảnh';
+        $('#lp-banner-rm').hidden = !work.banner || !canManage();
+        $('#lp-banner-btn').hidden = !canManage();
+        UI.refresh($('#lp-banner-name'));
+      }
+      function renderSections() {
+        var ro = !canManage();
+        $('#sections').innerHTML = work.sections.length ? work.sections.map(function (s, i) {
+          return '<div class="sec-item" data-sec="' + i + '"><div class="row row--between"><span class="text-xs muted">Section ' + (i + 1) + '</span>' +
+            (ro ? '' : '<button type="button" class="btn btn--ghost btn--icon btn--sm" data-sec-rm="' + i + '" aria-label="Xóa section ' + (i + 1) + '"><span data-icon="trash"></span></button>') + '</div>' +
+            '<div class="field" id="f-sec-' + i + '"><label class="label" for="sec-h-' + i + '">Tiêu đề section<span class="req" aria-hidden="true">*</span></label><input class="input" id="sec-h-' + i + '" data-sec-h="' + i + '" value="' + esc(s.h) + '" aria-describedby="sec-e-' + i + '"><p class="error-text" id="sec-e-' + i + '" role="alert" hidden><span data-icon="alert-triangle"></span>Nhập tiêu đề section hoặc xóa section này.</p></div>' +
+            '<div class="field"><label class="label" for="sec-b-' + i + '">Nội dung</label><textarea class="textarea" id="sec-b-' + i + '" data-sec-b="' + i + '" rows="2">' + esc(s.body) + '</textarea></div></div>';
+        }).join('') : '<p class="empty-inline">Chưa có section.</p>';
+        $('#sec-add').hidden = ro;
+        UI.refresh($('#sections'));
+      }
+
+      // ---------------- Preview ----------------
+      function previewData() {
+        if (pvSource === 'work') return work;
+        var v = D.byId(D.landingVersions, pvSource);
+        return v ? Object.assign({ title: v.title }, v.content) : work;
+      }
+      function renderPreview() {
+        var opts = '<option value="work">Nội dung đang soạn' + (dirty ? ' (chưa lưu)' : '') + '</option>' + versions().map(function (v) { return '<option value="' + v.id + '">Bản ' + v.v + ' · ' + D.status.landing[v.status].label + '</option>'; }).join('');
+        $('#pv-source').innerHTML = opts;
+        if (!$('#pv-source').querySelector('option[value="' + pvSource + '"]')) pvSource = 'work';
+        $('#pv-source').value = pvSource;
+        var c = previewData();
+        $('#pv-url').textContent = slug();
+        $('#preview').innerHTML =
+          (c.banner ? '<div class="lp-banner" role="img" aria-label="Banner ' + esc(c.banner) + '"><span>' + esc(c.banner) + '</span></div>' : '') +
+          '<h3>' + (c.title ? esc(c.title) : '<span class="muted">Chưa có tiêu đề</span>') + '</h3>' +
+          (c.desc ? '<p>' + esc(c.desc) + '</p>' : '') +
+          c.sections.map(function (s) { return '<div class="lp-section"><h4>' + esc(s.h || 'Section chưa có tiêu đề') + '</h4>' + (s.body ? '<p>' + esc(s.body) + '</p>' : '') + '</div>'; }).join('') +
+          (c.ctaLabel ? '<span class="btn lp-cta" aria-hidden="true">' + esc(c.ctaLabel) + '</span>' + (c.ctaUrl ? '<p class="text-xs muted">Nút dẫn tới ' + esc(c.ctaUrl) + '</p>' : '') : '');
+      }
+
+      // ---------------- Public status + banners ----------------
+      function renderPublic() {
+        var p = published();
+        $('#public').innerHTML = p
+          ? '<span class="stat__icon stat__icon--green"><span data-icon="globe"></span></span><div style="flex:1;min-width:0"><p class="fw-500" id="pub-h">Trang công khai đang hiện bản ' + p.v + '</p><p class="text-sm muted">' + esc(slug()) + ' · publish ' + D.fmtDateTime(p.publishedAt) + (p.publishedBy ? ' bởi ' + esc(D.person(p.publishedBy).name) : '') + '. Bản nháp và bản chờ duyệt không ra trang công khai.</p></div>' + D.badge('landing', 'published')
+          : '<span class="stat__icon"><span data-icon="lock"></span></span><div style="flex:1;min-width:0"><p class="fw-500" id="pub-h">Trang chưa công khai</p><p class="text-sm muted">Khách chưa xem được trang. Publish một bản đã được Coordinator hoặc Workspace Admin duyệt để công khai.</p></div>';
+      }
+      function renderBanners(ctx) {
+        var out = [];
+        if (lv === 'view') out.push('<div class="alert alert--info"><span data-icon="eye"></span><span>Bạn có quyền <strong>Xem</strong> Landing: đọc nội dung và lịch sử bản, không sửa, không gửi duyệt, không publish.</span></div>');
+        if (lv === 'lead') out.push('<div class="alert alert--info"><span data-icon="badge-check"></span><span>' + (D.can('gate.coord') ? 'Bạn duyệt hoặc từ chối đúng bản đang chờ. ' : '') + 'Sửa nội dung và publish cần quyền Quản lý Landing trong Event.</span></div>');
+        var pend = versions().filter(function (v) { return v.status === 'pending'; })[0];
+        if (pend && D.can('gate.coord')) out.push('<div class="alert alert--warning"><span data-icon="hourglass"></span><span>Bản ' + pend.v + ' đang chờ duyệt từ ' + D.fmtDateTime(pend.at) + '. Mở xem trước bản ' + pend.v + ' trước khi quyết định.</span></div>');
+        $('#banners').innerHTML = out.join('');
+      }
+
+      // ---------------- Editor state ----------------
+      function renderEditorState() {
+        var l = latest(), ro = !canManage();
+        $('#ed-fields').disabled = ro;
+        $('#ed-actions').hidden = ro;
+        $('#ed-h').lastChild.textContent = ro ? 'Nội dung bản mới nhất' : 'Soạn nội dung';
+        $('#ed-sub').textContent = !l ? 'Bản đầu tiên' : ro ? 'Bản ' + l.v + ' · ' + D.status.landing[l.status].label : (l.status === 'draft' ? 'Đang sửa bản ' + l.v + ' (nháp)' : 'Dựa trên bản ' + l.v + '; lưu sẽ tạo bản ' + (l.v + 1));
+        if (ro) { $('#ed-hint').textContent = 'Chỉ người có quyền Quản lý Landing sửa được nội dung.'; return; }
+        var submittable = dirty || (l && l.status === 'draft');
+        UI.setDisabled($('#btn-submit'), submittable ? null : 'Chưa có bản nháp để gửi. Sửa nội dung rồi lưu nháp.');
+        $('#ed-hint').textContent = submittable
+          ? 'Lưu nháp không đổi trang công khai. Gửi duyệt sẽ khóa bản này để Coordinator duyệt đúng nội dung đó.'
+          : 'Chưa có bản nháp để gửi. Sửa nội dung rồi lưu nháp.';
+      }
+
+      // ---------------- Versions ----------------
+      function renderVersions() {
+        var list = versions(), manage = canManage();
+        $('#versions').innerHTML = list.length ? list.map(function (v) {
+          var meta = '<p class="timeline__meta">Tạo bởi ' + esc(D.person(v.by).name) + ' · ' + D.fmtDateTime(v.at) + '</p>';
+          if (v.reviewedBy) meta += '<p class="timeline__meta">' + (v.status === 'rejected' ? 'Trả lại' : 'Duyệt') + ' bởi ' + esc(D.person(v.reviewedBy).name) + (v.reviewedAt ? ' · ' + D.fmtDateTime(v.reviewedAt) : '') + ' trên bản ' + v.v + '</p>';
+          if (v.publishedAt) meta += '<p class="timeline__meta">Publish ' + D.fmtDateTime(v.publishedAt) + (v.unpublishedAt ? ' · gỡ công khai ' + D.fmtDateTime(v.unpublishedAt) : '') + '</p>';
+          var acts = '<button type="button" class="btn btn--ghost btn--sm" data-pv="' + v.id + '"><span data-icon="eye"></span>Xem trước</button>';
+          var hint = '';
+          if (v.status === 'draft' && manage) acts += '<button type="button" class="btn btn--sm" data-submit-v="' + v.id + '"><span data-icon="send"></span>Gửi duyệt</button>';
+          if (v.status === 'pending') {
+            if (canDecide(v)) acts += '<button type="button" class="btn btn--sm" data-approve="' + v.id + '"><span data-icon="check"></span>Duyệt bản ' + v.v + '</button><button type="button" class="btn btn--sm btn--danger-outline" data-reject="' + v.id + '"><span data-icon="x"></span>Từ chối</button>';
+            else hint = 'Chờ Coordinator hoặc Workspace Admin duyệt bản ' + v.v + '.';
+          }
+          if (manage && (v.status === 'pending' || v.status === 'draft')) {
+            acts += '<button type="button" class="btn btn--sm btn--outline" data-publish="' + v.id + '" data-block="Bản ' + v.v + ' chưa được duyệt. Chỉ publish được bản đã duyệt."><span data-icon="globe"></span>Publish</button>';
+            hint = 'Publish mở sau khi bản ' + v.v + ' được duyệt.';
+          }
+          if (v.status === 'approved') {
+            acts += '<button type="button" class="btn btn--sm" data-publish="' + v.id + '"' + (manage ? '' : ' data-block="Cần quyền Quản lý Landing trong Event để publish."') + '><span data-icon="globe"></span>Publish bản ' + v.v + '</button>';
+            if (!manage) hint = 'Đã duyệt. Người có quyền Quản lý Landing trong Event sẽ publish bản này.';
+          }
+          if (v.status === 'published' && manage) acts += '<button type="button" class="btn btn--sm btn--danger-outline" data-unpublish="' + v.id + '"><span data-icon="lock"></span>Gỡ công khai</button>';
+          return '<li class="timeline__item timeline__item--' + TONE[v.status] + '"><span class="timeline__marker"><span data-icon="' + ICON[v.status] + '"></span></span><div class="timeline__body">' +
+            '<div class="timeline__head"><span class="timeline__title">Bản ' + v.v + ' · ' + esc(v.title) + '</span>' + D.badge('landing', v.status) + '</div>' + meta +
+            (v.rejectReason ? '<div class="timeline__note"><strong>Lý do trả lại:</strong> ' + esc(v.rejectReason) + '</div>' : '') +
+            '<div class="timeline__actions">' + acts + '</div>' + (hint ? '<p class="hint" style="margin-top:6px">' + hint + '</p>' : '') + '</div></li>';
+        }).join('') : '<li class="empty-inline">Chưa có bản nào được lưu.</li>';
+        UI.$$('#versions [data-block]').forEach(function (b) { UI.setDisabled(b, b.dataset.block); });
+      }
+
+      function renderAll(ctx) {
+        renderBanners(ctx); renderPublic(); renderEditorState(); renderVersions(); renderPreview();
+        $('#sim-box').hidden = !D.eventMember(ev.id, me.id);
+        UI.refresh();
+      }
+      function ctxNow() { return { role: document.body.dataset.role, user: D.currentUser() }; }
+
+      UI.render(function (ctx) {
+        ev = ctx.event; me = ctx.user;
+        if (D.visibleEvents().indexOf(ev) === -1) return;   // shell shows forbidden
+        lv = level(ctx);
+        if (lv === 'none') { UI.setState('forbidden'); return; }   // no Landing right: no tab, URL shows forbidden
+        if (UI.getState() === 'forbidden') UI.setState('data');
+        if (workEv !== ev.id || !dirty) loadWork();
+        fillEditor();
+        renderAll(ctx);
+        $('#btn-start').hidden = !canManage();
+        $('#empty-text').textContent = canManage()
+          ? 'Soạn tiêu đề, mô tả, banner, các section và nút CTA. Trang chỉ công khai sau khi được duyệt và publish.'
+          : 'Ban tổ chức chưa soạn trang landing cho Event này.';
+        var none = !versions().length && !started[ev.id];
+        if (none && UI.getState() === 'data') { autoEmpty = true; UI.setState('empty'); }
+        else if (!none && autoEmpty && UI.getState() === 'empty') { autoEmpty = false; UI.setState('data'); }
+      });
+
+      // ---------------- Validation + save ----------------
+      function clearErrors() {
+        [['#f-title', '#lp-title', '#lp-title-e'], ['#f-cta', '#lp-cta-url', '#lp-cta-e']].forEach(function (x) { $(x[0]).classList.remove('has-error'); $(x[1]).setAttribute('aria-invalid', 'false'); $(x[2]).hidden = true; });
+      }
+      function setErr(f, i, e, on) { $(f).classList.toggle('has-error', on); $(i).setAttribute('aria-invalid', String(on)); $(e).hidden = !on; return on; }
+      function validate() {
+        var first = null;
+        if (setErr('#f-title', '#lp-title', '#lp-title-e', !work.title.trim())) first = first || '#lp-title';
+        if (setErr('#f-cta', '#lp-cta-url', '#lp-cta-e', !!work.ctaUrl.trim() && !URL_RE.test(work.ctaUrl.trim()))) first = first || '#lp-cta-url';
+        work.sections.forEach(function (s, i) { if (setErr('#f-sec-' + i, '#sec-h-' + i, '#sec-e-' + i, !s.h.trim())) first = first || '#sec-h-' + i; });
+        if (first) $(first).focus();
+        return !first;
+      }
+      function saveDraft() {
+        var l = latest(), content = { desc: work.desc, banner: work.banner, sections: clone(work.sections), ctaLabel: work.ctaLabel, ctaUrl: work.ctaUrl.trim() };
+        if (l && l.status === 'draft') { l.title = work.title.trim(); l.content = content; l.at = nowIso(); dirty = false; return l; }
+        var v = { id: 'lp-' + ev.id + '-v' + ((l ? l.v : 0) + 1), eventId: ev.id, v: (l ? l.v : 0) + 1, title: work.title.trim(), status: 'draft', by: me.id, at: nowIso(), content: content };
+        D.landingVersions.push(v); dirty = false; started[ev.id] = true;
+        return v;
+      }
+      function submitVersion(v) {
+        // Only one version waits for review: an older pending one is replaced by this one.
+        versions().forEach(function (o) { if (o !== v && o.status === 'pending') o.status = 'superseded'; });
+        v.status = 'pending'; v.submittedAt = nowIso();
+        afterChange('Đã gửi duyệt bản ' + v.v + '. Coordinator hoặc Workspace Admin sẽ duyệt đúng bản này.', 'success');
+      }
+      function afterChange(msg, type) { UI.renderChrome(); renderAll(ctxNow()); if (msg) UI.toast(msg, type); }
+
+      function onSave() {
+        if (!validate()) return;
+        var v = saveDraft();
+        afterChange('Đã lưu nháp bản ' + v.v + '. Trang công khai không đổi.', 'success');
+      }
+      function onSubmit() {
+        var l = latest();
+        if (dirty || !l || l.status !== 'draft') { if (!validate()) return; l = saveDraft(); }
+        submitVersion(l);
+      }
+
+      // ---------------- Review + publish ----------------
+      function decide(v, approve) {
+        UI.confirm(approve
+          ? { title: 'Duyệt bản ' + v.v + '?', body: 'Quyết định gắn với đúng nội dung bản ' + v.v + '. Bản sửa sau này phải gửi duyệt lại.', confirmText: 'Duyệt bản ' + v.v, icon: 'badge-check' }
+          : { title: 'Từ chối bản ' + v.v + '?', body: 'Người soạn thấy lý do và sửa thành bản mới.', danger: true, requireReason: true, reasonLabel: 'Lý do trả lại', reasonPlaceholder: 'Ví dụ: Thiếu lưu ý an toàn cho khu sân khấu', confirmText: 'Từ chối' }
+        ).then(function (res) {
+          if (!res.ok || v.status !== 'pending') return;
+          v.status = approve ? 'approved' : 'rejected'; v.reviewedBy = me.id; v.reviewedAt = nowIso();
+          if (!approve) v.rejectReason = res.reason;
+          D.audit.unshift({ id: 'au-' + Date.now(), at: v.reviewedAt, actorId: me.id, action: approve ? 'landing.approve' : 'landing.reject', target: ev.id, version: v.v, detail: (approve ? 'Duyệt' : 'Trả lại') + ' landing bản ' + v.v, reason: res.reason || undefined });
+          afterChange(approve ? 'Đã duyệt bản ' + v.v + '. Người có quyền Quản lý có thể publish.' : 'Đã trả lại bản ' + v.v + '.', approve ? 'success' : 'info');
+        });
+      }
+      function publish(v) {
+        if (v.status !== 'approved' || !canManage()) return;   // server guard
+        var cur = published();
+        UI.confirm({ title: 'Publish bản ' + v.v + '?', body: 'Trang công khai sẽ hiện nội dung bản ' + v.v + (cur ? ', thay cho bản ' + cur.v + '.' : '.'), confirmText: 'Publish', icon: 'globe' })
+          .then(function (res) {
+            if (!res.ok) return;
+            versions().forEach(function (o) { if (o !== v && (o.status === 'published' || (o.status === 'approved' && o.v < v.v))) o.status = 'superseded'; });
+            v.status = 'published'; v.publishedAt = nowIso(); v.publishedBy = me.id;
+            D.audit.unshift({ id: 'au-' + Date.now(), at: v.publishedAt, actorId: me.id, action: 'landing.publish', target: ev.id, version: v.v, detail: 'Publish landing bản ' + v.v });
+            afterChange('Đã publish bản ' + v.v + '. Audit đã ghi một dòng.', 'success');
+          });
+      }
+      function unpublish(v) {
+        UI.confirm({ title: 'Gỡ công khai trang landing?', body: 'Khách không xem được trang nữa. Bản ' + v.v + ' vẫn nằm trong lịch sử.', danger: true, confirmText: 'Gỡ công khai' })
+          .then(function (res) {
+            if (!res.ok) return;
+            v.status = 'unpublished'; v.unpublishedAt = nowIso();
+            D.audit.unshift({ id: 'au-' + Date.now(), at: v.unpublishedAt, actorId: me.id, action: 'landing.unpublish', target: ev.id, version: v.v, detail: 'Gỡ công khai landing bản ' + v.v });
+            afterChange('Đã gỡ công khai. Trang trở về trạng thái không public.', 'info');
+          });
+      }
+
+      // ---------------- Events ----------------
+      function touched() { dirty = true; pvSource = 'work'; renderEditorState(); renderPreview(); UI.refresh(); }
+      document.addEventListener('input', function (e) {
+        var t = e.target;
+        if (t.dataset.w) { work[t.dataset.w] = t.value; touched(); }
+        else if (t.dataset.secH) { work.sections[+t.dataset.secH].h = t.value; touched(); }
+        else if (t.dataset.secB) { work.sections[+t.dataset.secB].body = t.value; touched(); }
+      });
+      document.addEventListener('change', function (e) {
+        var t = e.target;
+        if (t.id === 'lp-banner' && t.files && t.files[0]) { work.banner = t.files[0].name; t.value = ''; renderBanner(); touched(); }
+        else if (t.id === 'pv-source') { pvSource = t.value; renderPreview(); }
+        else if (t.name === 'sim-level') { simLevel = t.value; dirty = false; UI.renderChrome(); var c = ctxNow(); lv = level(c); loadWork(); fillEditor(); renderAll(c); }
+      });
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest('#btn-save, #btn-submit, #btn-start, #sec-add, #lp-banner-rm, [data-sec-rm], [data-pv], [data-submit-v], [data-approve], [data-reject], [data-publish], [data-unpublish]');
+        if (!t || t.disabled) return;
+        var v = function (id) { return D.byId(D.landingVersions, id); };
+        if (t.id === 'btn-save') onSave();
+        else if (t.id === 'btn-submit') onSubmit();
+        else if (t.id === 'btn-start') { started[ev.id] = true; autoEmpty = false; UI.setState('data'); renderAll(ctxNow()); $('#lp-title').focus(); }
+        else if (t.id === 'sec-add') { work.sections.push({ h: '', body: '' }); renderSections(); touched(); $('#sec-h-' + (work.sections.length - 1)).focus(); }
+        else if (t.id === 'lp-banner-rm') { work.banner = ''; renderBanner(); touched(); }
+        else if (t.dataset.secRm) { work.sections.splice(+t.dataset.secRm, 1); renderSections(); touched(); }
+        else if (t.dataset.pv) { pvSource = t.dataset.pv; renderPreview(); $('#pv-h').scrollIntoView({ block: 'nearest' }); }
+        else if (t.dataset.submitV) submitVersion(v(t.dataset.submitV));
+        else if (t.dataset.approve) decide(v(t.dataset.approve), true);
+        else if (t.dataset.reject) decide(v(t.dataset.reject), false);
+        else if (t.dataset.publish) publish(v(t.dataset.publish));
+        else if (t.dataset.unpublish) unpublish(v(t.dataset.unpublish));
+      });
+    })();
+  </script>
+</body>
+</html>
